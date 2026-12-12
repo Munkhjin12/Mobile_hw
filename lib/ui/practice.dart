@@ -7,6 +7,7 @@ import '../mn.dart';
 import '../chess/position.dart';
 import '../chess/engine.dart';
 import 'account.dart';
+import 'membership.dart';
 import 'board.dart';
 import 'common.dart';
 
@@ -69,7 +70,7 @@ class _PuzzleState extends TaskState<PuzzleScreen> {
       final t = await quota(widget.db, 'puzzle');
       if (!mounted) return;
       if (!t['allowed']) {
-        await push(context, PlusScreen(widget.db, limit: true));
+        await showLimit(context, widget.db);
         return;
       }
       ticket = t['ticket'];
@@ -121,10 +122,10 @@ class _PuzzleState extends TaskState<PuzzleScreen> {
         ),
         if (s['revision'] == null) const Text(Mn.undoUpdate),
       ],
-      if (left != null) ...[gap, Text('${Mn.remaining} · $left')],
+      if (left != null) ...[gap, Text('${Mn.remaining}: $left')],
       if (!active) ...[
         gap,
-        Text(ticket == null ? Mn.freePuzzle : ''),
+        if (ticket == null) const Text(Mn.freeHint),
         FilledButton(
           onPressed: busy ? null : open,
           child: Text(
@@ -181,7 +182,7 @@ class _AnalyzeButtonState extends TaskState<AnalyzeButton> {
                   final t = await quota(db!, 'analysis');
                   if (!context.mounted) return;
                   if (!t['allowed']) {
-                    await push(context, PlusScreen(db, limit: true));
+                    if (context.mounted) await showLimit(context, db);
                     return;
                   }
                   id = t['ticket'];
@@ -320,4 +321,60 @@ class _Chart extends CustomPainter {
   @override
   bool shouldRepaint(_Chart old) =>
       old.scores.length != scores.length || color != old.color;
+}
+
+/// Үнэгүй өдрийн хязгаар дууссан үед Premium хүсэлт рүү чиглүүлнэ.
+Future<void> showLimit(BuildContext context, SupabaseClient db) async {
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text(Mn.limitReached),
+      content: const Text(Mn.limitHelp),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text(Mn.close),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text(Mn.premium),
+        ),
+      ],
+    ),
+  );
+  if (go == true && context.mounted) await push(context, MembershipScreen(db));
+}
+
+/// Дүнгийн цонхноос шууд шинжилгээ нээх. Нэвтрээгүй бол профайл, хязгаар дууссан бол Premium руу чиглүүлнэ.
+Future<void> openAnalysis(
+  BuildContext context,
+  SupabaseClient? db,
+  List<String> line,
+) async {
+  if (line.isEmpty) return;
+  if (db == null || db.auth.currentUser == null) {
+    await push(
+      context,
+      Scaffold(
+        appBar: AppBar(title: const Text(Mn.profile)),
+        body: Account(db),
+      ),
+    );
+    return;
+  }
+  try {
+    final t = await quota(db, 'analysis');
+    if (!context.mounted) return;
+    if (!t['allowed']) {
+      await showLimit(context, db);
+      return;
+    }
+    await push(context, AnalysisScreen(db, t['ticket'], List.of(line)));
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message(e))));
+    }
+  }
 }

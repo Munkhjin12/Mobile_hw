@@ -1,34 +1,72 @@
--- Run on local Supabase as postgres. All changes roll back.
+-- Run with seeded local Supabase as postgres. All fixtures roll back.
 begin;
-insert into auth.users(id, raw_user_meta_data) values
- ('45051f77-a98d-4dba-a110-93cb9f902d17','{"username":"Квотын тест"}'),
- ('aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099','{"username":"Нөгөө тоглогч"}');
+insert into auth.users(id,raw_user_meta_data) values
+ ('45051f77-a98d-4dba-a110-93cb9f902d17','{}'),('aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099','{}');
+update public.profiles set is_admin=true where id='aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099';
+update public.profiles set is_plus=true where id='45051f77-a98d-4dba-a110-93cb9f902d17';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','45051f77-a98d-4dba-a110-93cb9f902d17',true);
 do $$
-declare t record; n integer; ub_date date := (now() at time zone 'Asia/Ulaanbaatar')::date;
+declare req uuid; t record; n integer;
 begin
- for n in reverse 2..0 loop
+  -- Freemium: free account gets 5 puzzles and 1 analysis per Ulaanbaatar day.
+  for n in 1..5 loop
+    select * into strict t from public.consume_quota('puzzle');
+    assert t.allowed and t.remaining=5-n and t.ticket is not null;
+  end loop;
   select * into strict t from public.consume_quota('puzzle');
-  if t.allowed is distinct from true or t.remaining is distinct from n or t.ticket is null then
-   raise exception 'unexpected puzzle allocation';
-  end if;
- end loop;
- select * into strict t from public.consume_quota('puzzle');
- if t.allowed or t.remaining<>0 or t.ticket is not null then raise exception 'puzzle cap'; end if;
- select * into strict t from public.consume_quota('analysis');
- if not t.allowed or t.remaining<>0 or t.ticket is null then raise exception 'first analysis'; end if;
- select * into strict t from public.consume_quota('analysis');
- if t.allowed then raise exception 'analysis cap'; end if;
- if not exists(select 1 from public.usage_daily where day=ub_date and puzzle=3 and analysis=1) then raise exception 'daily usage'; end if;
- perform public.activate_plus();
- select * into strict t from public.consume_quota('puzzle');
- if not t.allowed or t.remaining is not null then raise exception 'Plus quota'; end if;
+  assert not t.allowed and t.remaining=0 and t.ticket is null;
+  assert (select allowed from public.consume_quota('analysis'));
+  assert not (select allowed from public.consume_quota('analysis'));
+  assert not has_function_privilege(current_user,'public.activate_plus()','execute');
+  assert not has_schema_privilege(current_user,'shatar_billing','usage');
+  req:=public.request_payment('quota-fixture');
+  assert public.request_payment('quota-fixture')=req;
+  assert public.paid_until() is null;
+  perform public.join_queue(300);
+  perform public.leave_queue();
+  begin perform public.review_payment(req,true,now()+interval '1 day'); raise exception 'review succeeded';
+  exception when raise_exception then if sqlerrm<>'forbidden' then raise; end if; end;
+  begin perform public.pending_payments(); raise exception 'inbox visible';
+  exception when raise_exception then if sqlerrm<>'forbidden' then raise; end if; end;
 end $$;
 select set_config('request.jwt.claim.sub','aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099',true);
 do $$
+declare req uuid:=(select id from public.pending_payments() where reference='quota-fixture');
 begin
- if exists(select 1 from public.usage_daily) then raise exception 'cross-user usage'; end if;
- if not (select allowed from public.consume_quota('analysis')) then raise exception 'independent quota'; end if;
+ assert req is not null and not exists(select 1 from public.payment_requests);
+ perform public.review_payment(req,false);
+end $$;
+select set_config('request.jwt.claim.sub','45051f77-a98d-4dba-a110-93cb9f902d17',true);
+select public.request_payment('quota-fixture-corrected');
+select set_config('request.jwt.claim.sub','aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099',true);
+do $$
+declare req uuid:=(select id from public.pending_payments() where reference='quota-fixture-corrected');
+begin
+ perform public.review_payment(req,true,now()+interval '1 day');
+ perform public.review_payment(req,true,now()+interval '1 day');
+end $$;
+select set_config('request.jwt.claim.sub','45051f77-a98d-4dba-a110-93cb9f902d17',true);
+do $$
+declare n integer; t record;
+begin
+ assert public.paid_until()>now();
+ for n in 1..5 loop
+   select * into strict t from public.consume_quota('puzzle');
+   assert t.allowed and t.remaining is null and t.ticket is not null;
+ end loop;
+ for n in 1..2 loop
+   assert (select allowed from public.consume_quota('analysis'));
+ end loop;
+ assert exists(select 1 from public.usage_daily where day=(now() at time zone 'Asia/Ulaanbaatar')::date and puzzle=10 and analysis=3);
+ perform public.join_queue(300);
+end $$;
+reset role;
+update public.payment_requests set valid_until=now()-interval '1 second' where reference='quota-fixture-corrected';
+set local role authenticated;
+do $$ begin
+ assert public.paid_until() is null;
+ assert not (select allowed from public.consume_quota('analysis'));
+ assert (select count(*) from public.analyses)=3;
 end $$;
 rollback;

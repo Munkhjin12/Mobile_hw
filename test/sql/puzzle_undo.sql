@@ -7,6 +7,9 @@ insert into public.puzzles(id,fen,moves,rating)
  array['e2e4','e7e5','g1f3','b8c6','f1b5','a7a6'],1000);
 insert into public.puzzle_attempts(id,user_id,puzzle_id) values
  ('13000000-0000-4000-a000-000000000003','13000000-0000-4000-a000-000000000001','undo-fixture');
+insert into public.payment_requests(user_id,reference,status,reviewed_at,valid_until)
+ select id,id::text,'approved',now(),now()+interval '1 day' from public.profiles where id in
+ ('13000000-0000-4000-a000-000000000001','13000000-0000-4000-a000-000000000002');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','13000000-0000-4000-a000-000000000001',true);
 do $$

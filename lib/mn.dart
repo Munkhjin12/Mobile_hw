@@ -94,6 +94,28 @@ abstract final class Mn {
   static const signup = "Бүртгүүлэх";
   static const logout = "Гарах";
   static const email = "Имэйл";
+  static const forgotPassword = 'Нууц үгээ мартсан уу?';
+  static const recoverPassword = 'Нууц үг сэргээх';
+  static const sendRecovery = 'Сэргээх холбоос авах';
+  static const recoveryInstructions =
+      'ShatarPlus-д бүртгүүлсэн имэйл хаягаа оруулна уу.';
+  static const recoveryNetworkError =
+      'Сэргээх хүсэлт серверт хүрч чадсангүй. Интернет холболтоо шалгаад дахин оролдоно уу.';
+  static const recoveryMailError =
+      'Имэйл илгээхэд алдаа гарлаа. Админ ShatarPlus-ийн имэйл илгээх тохиргоог шалгах шаардлагатай.';
+  static const recoveryRequestFailed =
+      'Сервер сэргээх хүсэлтийг гүйцэтгэж чадсангүй. Дахин оролдоно уу.';
+  static const recoverySent =
+      'Хэрэв энэ хаяг бүртгэлтэй бол сэргээх холбоос очно. Ирсэн захиа болон спам хавтсаа шалгаад, хамгийн сүүлийн холбоосыг хүсэлт гаргасан хөтөч дээрээ нээнэ үү.';
+  static const recoveryInvalid =
+      'Холбоосын хугацаа дууссан эсвэл өөр хөтөч дээр нээгдсэн байна. Эндээс шинэ холбоос аваарай.';
+  static const newPassword = 'Шинэ нууц үг';
+  static const confirmNewPassword = 'Шинэ нууц үгээ давтах';
+  static const newPasswordRule = 'Шинэ нууц үг 6-аас доошгүй тэмдэгттэй байна.';
+  static const differentPassword = 'Өмнөхөөсөө өөр нууц үг сонгоно уу.';
+  static const passwordMismatch = 'Оруулсан хоёр нууц үг зөрж байна.';
+  static const savePassword = 'Нууц үг хадгалах';
+  static const passwordUpdated = 'Нууц үг шинэчлэгдлээ.';
   static const password = "Нууц үг";
   static const username = "Хэрэглэгчийн нэр";
   static const rating = "Рейтинг";
@@ -131,7 +153,6 @@ abstract final class Mn {
   static const hint = "Санамж";
   static const solved = "Зөв бодлоо!";
   static const failed = "Нүүдэл тохирсонгүй.";
-  static const freePuzzle = "Үнэгүй эрхээр өдөрт 3 бодлого бодно.";
   static const noPuzzle = "Одоогоор бодлого алга.";
   static const sideToMove = "нүүх ээлжтэй";
   static const analysis = "Өргийн шинжилгээ";
@@ -146,18 +167,68 @@ abstract final class Mn {
   static const mistake = "Алдаа";
   static const blunder = "Ноцтой алдаа";
   static const expected = "Шилдэг нүүдэл";
-  static const freeAnalysis = "Үнэгүй эрхээр өдөрт 1 өрөг шинжилнэ.";
-  static const plus = "ShatarPlus Plus";
-  static const plusActive = "Plus идэвхтэй";
-  static const plusDesc =
-      "Бодлого болон өргийн шинжилгээг хязгааргүй ашиглана.";
-  static const activate = "Plus идэвхжүүлэх";
-  static const demo = "Демо эрх · Төлбөргүй";
-  static const limit = "Өнөөдрийн эрх дууслаа";
-  static const reset = "Улаанбаатарын цагаар шөнө дунд эрх шинэчлэгдэнэ.";
-  static const plan = "Багц";
-  static const free = "Үнэгүй";
-  static const remaining = "Үлдсэн эрх";
+  static const membership = 'Premium эрх';
+  static const premium = 'ShatarPlus Premium';
+  static const premiumSub =
+      'Хязгааргүй бодлого, шинжилгээ · Админ баталгаажуулна';
+  static const freePlan = 'Үнэгүй';
+  static const freeFeatures = [
+    'Компьютертэй 5 түвшинд тоглох',
+    'Найзтайгаа нэг төхөөрөмж дээр тоглох',
+    'Гарааны урхины хичээл',
+    'Онлайн рейтингтэй өрөг (бүртгэлтэй)',
+    'Өдөрт 5 бодлого, 1 өргийн шинжилгээ',
+  ];
+  static const premiumFeatures = [
+    'Үнэгүй багцын бүх боломж',
+    'Хязгааргүй бодлого бодох',
+    'Хязгааргүй өргийн шинжилгээ',
+    'Профайл дээр Premium тэмдэг',
+  ];
+  static const paidActive = 'Premium идэвхтэй';
+  static const paymentPending = 'Админ хүсэлтийг шалгаж байна';
+  static const paymentHelp =
+      'Админтай дүн, хугацаагаа тохиролцоод шилжүүлсний дараа банкны гүйлгээний дугаараа оруулна уу. Админ баталгаажуулсны дараа Premium нээгдэнэ.';
+  static const reference = 'Гүйлгээний дугаар';
+  static const submitPayment = 'Premium хүсэлт илгээх';
+  static const checkStatus = 'Төлөв шинэчлэх';
+  static const pendingHelp =
+      'Админ шилжүүлгийг тулгаж баталгаажуулахад таны Premium эрх нээгдэнэ.';
+  static const rejectedHelp =
+      'Админ хүсэлтийг баталгаажуулсангүй. Гүйлгээний дугаараа нягтлаад дахин илгээнэ үү.';
+  static const validThrough = 'Ашиглах сүүлийн өдөр';
+  static const chooseExpiry = 'Premium дуусах өдрийг сонгох';
+  static const invalidReference =
+      'Гүйлгээний дугаараа 3–100 тэмдэгтээр бичнэ үү.';
+  static const paymentInbox = 'Premium хүсэлтүүд';
+  static const noPayments = 'Шалгах хүсэлт алга.';
+  static const approve = 'Батлах';
+  static const reject = 'Татгалзах';
+  static const paymentUsed = 'Энэ гүйлгээг өмнө нь баталгаажуулсан байна.';
+  static const selfReview = 'Өөрийн хүсэлтийг өөр админаар батлуулна уу.';
+  static const alreadyActive = 'Таны Premium эрх идэвхтэй байна.';
+  static const limitReached = 'Өнөөдрийн үнэгүй эрх дууслаа';
+  static const limitHelp =
+      'Улаанбаатарын цагаар шөнө дунд шинэчлэгдэнэ. Хязгааргүй ашиглахыг хүсвэл Premium хүсэлт илгээнэ үү.';
+  static const remaining = 'Өнөөдөр үлдсэн';
+  static const freeHint = 'Үнэгүй: өдөрт 5 бодлого, 1 шинжилгээ.';
+  static const loginForOnline =
+      'Онлайн өрөг болон бодлогын явц, рейтинг хадгалахын тулд үнэгүй бүртгэлээр нэвтэрнэ үү.';
+  static const passPlay = 'Найзтайгаа тоглох';
+  static const passPlaySub = 'Нэг төхөөрөмж дээр 2 тоглогч · Бүртгэлгүй';
+  static const flipEachTurn = 'Ээлж бүрт хөлгийг эргүүлэх';
+  static const whiteToMove = 'Цагааны нүүдэл';
+  static const blackToMove = 'Харын нүүдэл';
+  static const whiteWins = 'Цагаан хожлоо';
+  static const blackWins = 'Хар хожлоо';
+  static const flipBoard = 'Хөлөг эргүүлэх';
+  static const greeting = 'Сайн байна уу';
+  static const guestHelp =
+      'Компьютер, найзтайгаа бүртгэлгүй тоглоорой. Онлайн тоглохдоо үнэгүй бүртгүүлнэ.';
+  static const train = 'Дасгал ба хичээл';
+  static const quickPlay = 'Онлайн өрөг';
+  static const quickPlayHelp =
+      'Хугацаагаа сонгоод ойролцоо рейтингтэй өрсөлдөгч олно.';
   static const admin = "Удирдлага";
   static const users = "Хэрэглэгчид";
   static const addPuzzle = "Бодлого нэмэх";
