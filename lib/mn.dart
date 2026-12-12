@@ -188,14 +188,29 @@ abstract final class Mn {
   static const paidActive = 'Premium идэвхтэй';
   static const paymentPending = 'Админ хүсэлтийг шалгаж байна';
   static const paymentHelp =
-      'Админтай дүн, хугацаагаа тохиролцоод шилжүүлсний дараа банкны гүйлгээний дугаараа оруулна уу. Админ баталгаажуулсны дараа Premium нээгдэнэ.';
+      'Хүсэлт илгээхэд админ руу очно. Админ шалгаж баталгаажуулсны дараа Premium нээгдэнэ.';
   static const reference = 'Гүйлгээний дугаар';
   static const submitPayment = 'Premium хүсэлт илгээх';
+  static const premoveSet = 'Урьдчилсан нүүдэл';
+  static const premoveHint = 'урьдчилж нүүж болно';
+  static const adminConsole = 'ShatarPlus Админ';
+  static const dashboard = 'Самбар';
+  static const requests = 'Хүсэлтүүд';
+  static const signedInAs = 'Нэвтэрсэн хаяг';
+  static const statUsers = 'Хэрэглэгч';
+  static const statPremium = 'Идэвхтэй Premium';
+  static const statPending = 'Хүлээгдэж буй хүсэлт';
+  static const statGames = 'Өнөөдрийн онлайн өрөг';
+  static const adminRole = 'Админ';
+  static const premiumShort = 'Premium';
+  static const premiumRequest = 'Premium хүсэлт';
+  static const adminAccount =
+      'Админ данс тоглох боломжгүй. Тоглохдоо энгийн хэрэглэгчийн данс ашиглана уу.';
   static const checkStatus = 'Төлөв шинэчлэх';
   static const pendingHelp =
       'Админ шилжүүлгийг тулгаж баталгаажуулахад таны Premium эрх нээгдэнэ.';
   static const rejectedHelp =
-      'Админ хүсэлтийг баталгаажуулсангүй. Гүйлгээний дугаараа нягтлаад дахин илгээнэ үү.';
+      'Админ өмнөх хүсэлтийг баталгаажуулсангүй. Шаардлагатай бол админтай холбогдоод дахин илгээнэ үү.';
   static const validThrough = 'Ашиглах сүүлийн өдөр';
   static const chooseExpiry = 'Premium дуусах өдрийг сонгох';
   static const invalidReference =

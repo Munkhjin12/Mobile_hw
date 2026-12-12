@@ -159,6 +159,7 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
   int sequence = 0;
   bool syncError = false, flipped = false;
   bool? wasDone;
+  String? premove;
   DateTime? lastClaim;
   @override
   void initState() {
@@ -216,6 +217,17 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
       final finished = g['finished_at'] != null;
       final announce = wasDone == false && finished;
       wasDone = finished;
+      final uid = widget.db.auth.currentUser?.id;
+      final side = g['white_id'] == uid ? 'w' : 'b';
+      String? queued;
+      if (premove != null && (finished || g['turn'] == side)) {
+        // Ээлж ирлээ: хадгалсан premove хууль ёсны бол шууд илгээнэ, үгүй бол цуцална.
+        final m = premove!;
+        if (!finished && board.game.generate_moves().any((x) => uci(x) == m)) {
+          queued = m;
+        }
+        premove = null;
+      }
       setState(() {
         game = g;
         pos = board;
@@ -223,6 +235,7 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
         offset = DateTime.parse(s['now']).difference(middle);
       });
       if (announce) announceResult(g);
+      if (queued != null) await move(queued);
     } catch (_) {
       if (mounted && seq == sequence) setState(() => syncError = true);
     }
@@ -324,6 +337,11 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
             p,
             black: (side == 'b') != flipped,
             onMove: !done && myTurn && !busy ? move : null,
+            premoveSide: side,
+            premove: premove,
+            onPremove: !done && !myTurn
+                ? (m) => setState(() => premove = m)
+                : null,
           ),
           const SizedBox(height: 10),
           inset(player(g, side)),
@@ -334,7 +352,9 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
                   ? "${g['winner'] == null ? Mn.draw : (g['winner'] == side ? Mn.won : Mn.lost)} · ${Mn.reasons[g['reason']]}"
                   : myTurn
                   ? Mn.turn
-                  : Mn.waiting,
+                  : premove != null
+                  ? '${Mn.premoveSet}: ${premove!.substring(0, 2)}–${premove!.substring(2, 4)}'
+                  : '${Mn.waiting} · ${Mn.premoveHint}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),

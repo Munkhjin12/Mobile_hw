@@ -22,11 +22,19 @@ class Board extends StatefulWidget {
   final bool black;
   final String? hint;
   final ValueChanged<String>? onMove;
+
+  /// Өрсөлдөгчийн ээлжинд урьдчилан нүүдэл (premove) тавих. [premoveSide] нь
+  /// тоглогчийн тал ('w' эсвэл 'b'), [premove] нь хадгалсан нүүдэл (uci).
+  final String? premoveSide, premove;
+  final ValueChanged<String?>? onPremove;
   const Board(
     this.pos, {
     this.black = false,
     this.hint,
     this.onMove,
+    this.premoveSide,
+    this.premove,
+    this.onPremove,
     super.key,
   });
   @override
@@ -37,7 +45,49 @@ class _BoardState extends State<Board> {
   String? from;
   List<c.Move> options = [];
   String? selectionFen;
+  List<String> premoveTargets = [];
+
+  /// Тоглогчийн ээлж болсон гэж үзээд [square]-ийн боломжит нүүдлүүд.
+  /// Өрсөлдөгч хараахан нүүгээгүй тул шалгалт сул, ээлж ирэхэд дахин шалгана.
+  List<String> reachable(String square) {
+    final fields = widget.pos.game.fen.split(' ');
+    fields[1] = widget.premoveSide!;
+    fields[3] = '-';
+    final probe = c.Chess();
+    if (!probe.load(fields.join(' '))) return [];
+    return probe
+        .generate_moves({'square': square, 'legal': false})
+        .map((m) => m.toAlgebraic)
+        .toSet()
+        .toList();
+  }
+
+  void premoveTap(String square) {
+    final game = widget.pos.game, side = widget.premoveSide!;
+    final piece = game.get(square);
+    final own = piece != null && colorCode(piece.color) == side;
+    if (widget.premove != null) widget.onPremove!(null);
+    if (from != null && from != square && premoveTargets.contains(square)) {
+      final moving = game.get(from!);
+      final lastRank = square[1] == (side == 'w' ? '8' : '1');
+      final promo = moving?.type == c.PieceType.PAWN && lastRank ? 'q' : '';
+      widget.onPremove!('$from$square$promo');
+      setState(() {
+        from = null;
+        premoveTargets = [];
+      });
+      return;
+    }
+    setState(() {
+      from = own && from != square ? square : null;
+      premoveTargets = from == null ? [] : reachable(square);
+    });
+  }
+
   Future<void> tap(String square) async {
+    if (widget.onMove == null && widget.onPremove != null) {
+      return premoveTap(square);
+    }
     final pos = widget.pos, fen = pos.game.fen;
     if (selectionFen != fen) {
       from = null;
@@ -95,6 +145,8 @@ class _BoardState extends State<Board> {
         fen = game.fen,
         last = pos.line.lastOrNull;
     final active = selectionFen == fen && widget.onMove != null;
+    final premoving = widget.onMove == null && widget.onPremove != null;
+    final pre = widget.premove;
     return AspectRatio(
       aspectRatio: 1,
       child: ClipRRect(
@@ -111,14 +163,24 @@ class _BoardState extends State<Board> {
                           String.fromCharCode(97 + file) + rank.toString(),
                       p = game.get(square);
                   final dark = (file + rank).isOdd,
-                      chosen = active && square == from,
-                      target =
-                          active && options.any((m) => m.toAlgebraic == square);
+                      chosen = (active || premoving) && square == from,
+                      target = premoving
+                          ? premoveTargets.contains(square)
+                          : active &&
+                                options.any((m) => m.toAlgebraic == square);
+                  final queued =
+                      pre != null &&
+                      (pre.substring(0, 2) == square ||
+                          pre.substring(2, 4) == square);
                   final recent =
                       last != null &&
                       (last.substring(0, 2) == square ||
                           last.substring(2, 4) == square);
-                  final bg = chosen || widget.hint == square
+                  final bg = queued
+                      ? (dark
+                            ? const Color(0xffc0645a)
+                            : const Color(0xffe08a7e))
+                      : chosen || widget.hint == square
                       ? const Color(0xffe8c76e)
                       : recent
                       ? (dark
@@ -142,7 +204,9 @@ class _BoardState extends State<Board> {
                       selected: chosen,
                       child: GestureDetector(
                         key: ValueKey('square-$square'),
-                        onTap: widget.onMove == null ? null : () => tap(square),
+                        onTap: widget.onMove == null && widget.onPremove == null
+                            ? null
+                            : () => tap(square),
                         child: ColoredBox(
                           color: bg,
                           child: Stack(

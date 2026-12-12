@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/cloud.dart';
-import '../chess/position.dart';
 import '../mn.dart';
 import 'common.dart';
 import 'membership.dart';
@@ -177,7 +176,7 @@ class _AccountState extends TaskState<Account> {
         ActionTile(
           Icons.person_outline,
           p['username'],
-          '${Mn.rating}  ${p['rating']}',
+          '${db.auth.currentUser?.email ?? ''}\n${Mn.rating}  ${p['rating']}',
           null,
         ),
         ActionTile(
@@ -191,13 +190,6 @@ class _AccountState extends TaskState<Account> {
             if (mounted) await load();
           },
         ),
-        if (p['is_admin'])
-          ActionTile(
-            Icons.manage_accounts,
-            Mn.admin,
-            '${Mn.paymentInbox} · ${Mn.addPuzzle}',
-            () => push(context, AdminScreen(db)),
-          ),
       ],
       TextButton(
         onPressed: busy ? null : () => run(() => db.auth.signOut()),
@@ -205,98 +197,4 @@ class _AccountState extends TaskState<Account> {
       ),
     ]);
   }
-}
-
-class AdminScreen extends StatefulWidget {
-  final SupabaseClient db;
-  const AdminScreen(this.db, {super.key});
-  @override
-  State<AdminScreen> createState() => _AdminState();
-}
-
-class _AdminState extends TaskState<AdminScreen> {
-  final fields = List.generate(4, (_) => TextEditingController());
-  List<Json> users = [];
-  bool more = true, saved = false;
-  @override
-  void initState() {
-    super.initState();
-    next();
-  }
-
-  Future<void> next() => run(() async {
-    final data = List<Json>.from(
-      await widget.db.rpc('admin_users', params: {'page_offset': users.length}),
-    );
-    users.addAll(data);
-    more = data.length == 50;
-  });
-  @override
-  void dispose() {
-    for (final f in fields) {
-      f.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> add() => run(() async {
-    saved = false;
-    final fen = fields[0].text.trim(),
-        seq = fields[1].text.trim().split(RegExp(r'\s+')),
-        rating = int.tryParse(fields[2].text);
-    if (seq.length < 2 || seq.length.isOdd || rating == null || rating < 0) {
-      throw const FormatException();
-    }
-    Position.replay(seq, fen);
-    await widget.db.rpc(
-      'admin_add_puzzle',
-      params: {
-        'position_fen': fen,
-        'line': seq,
-        'difficulty': rating,
-        'tags': fields[3].text
-            .split(RegExp(r'[,\s]+'))
-            .where((s) => s.isNotEmpty)
-            .toList(),
-      },
-    );
-    if (mounted) {
-      for (final f in fields) {
-        f.clear();
-      }
-      saved = true;
-    }
-  });
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text(Mn.admin)),
-    body: Body([
-      PaymentInbox(widget.db),
-      gap,
-      heading(context, Mn.addPuzzle),
-      const Text(Mn.adminHelp),
-      for (var i = 0; i < 4; i++) ...[
-        gap,
-        TextField(
-          controller: fields[i],
-          decoration: InputDecoration(
-            labelText: [Mn.fen, Mn.sequence, Mn.rating, Mn.themes][i],
-          ),
-        ),
-      ],
-      gap,
-      feedback,
-      if (saved) const Text(Mn.saved),
-      FilledButton(
-        onPressed: busy ? null : add,
-        child: const Text(Mn.addPuzzle),
-      ),
-      gap,
-      heading(context, Mn.users),
-      for (final p in users)
-        ListTile(title: Text(p['username']), trailing: Text('${p['rating']}')),
-      if (more)
-        TextButton(onPressed: busy ? null : next, child: const Text(Mn.older)),
-    ]),
-  );
 }

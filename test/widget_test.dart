@@ -82,4 +82,35 @@ void main() {
     await tap('e4');
     expect(move, 'e2e4');
   });
+
+  testWidgets('Premove is queued during the opponent turn', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    String? queued;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Board(
+              Position(),
+              black: true,
+              premoveSide: 'b',
+              premove: queued,
+              onPremove: (m) => setState(() => queued = m),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.byKey(const ValueKey('square-e7')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('square-e5')));
+    await t.pump();
+    expect(queued, 'e7e5');
+    await t.tap(find.byKey(const ValueKey('square-a1')));
+    await t.pump();
+    expect(queued, isNull);
+  });
 }
