@@ -8,6 +8,7 @@ import 'chess/offline.dart';
 import 'data/cloud.dart';
 import 'mn.dart';
 import 'ui/account.dart';
+import 'ui/admin.dart';
 import 'ui/password_recovery.dart';
 import 'ui/local_game.dart';
 import 'ui/common.dart';
@@ -34,6 +35,7 @@ class ShatarPlus extends StatefulWidget {
 
 class _AppState extends State<ShatarPlus> {
   var offline = Offline();
+  bool admin = false;
   ThemeMode theme = ThemeMode.system;
   int tab = 0;
   String? uid;
@@ -43,6 +45,7 @@ class _AppState extends State<ShatarPlus> {
     super.initState();
     final db = widget.db;
     uid = db?.auth.currentUser?.id;
+    if (uid != null) checkAdmin();
     subscription = db?.auth.onAuthStateChange.listen((e) {
       final next = e.session?.user.id;
       if (!mounted || next == uid) return;
@@ -50,10 +53,30 @@ class _AppState extends State<ShatarPlus> {
       setState(() {
         uid = next;
         offline = Offline();
+        admin = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+      if (next != null) checkAdmin();
     }, onError: (_) {});
     if (Uri.base.path == '/profile') tab = 3;
+  }
+
+  /// Админ данс бол тоглох хэсгийн оронд удирдлагын interface харуулна.
+  Future<void> checkAdmin() async {
+    final db = widget.db, owner = uid;
+    if (db == null || owner == null) return;
+    try {
+      final row = await db
+          .from('profiles')
+          .select('is_admin')
+          .eq('id', owner)
+          .single();
+      if (mounted && uid == owner) {
+        setState(() => admin = row['is_admin'] == true);
+      }
+    } catch (_) {
+      // Профайл уншиж чадаагүй бол энгийн хэрэглэгчийн хэсгийг үзүүлнэ.
+    }
   }
 
   @override
@@ -65,7 +88,7 @@ class _AppState extends State<ShatarPlus> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    key: widget.recoveryUri == null ? ValueKey(uid) : null,
+    key: widget.recoveryUri == null ? ValueKey((uid, admin)) : null,
     title: Mn.brand,
     theme: appTheme(Brightness.light),
     darkTheme: appTheme(Brightness.dark),
@@ -77,6 +100,17 @@ class _AppState extends State<ShatarPlus> {
     initialRoute: '/',
     home: widget.recoveryUri != null && widget.db != null
         ? PasswordRecovery(widget.db!, widget.recoveryUri!)
+        : admin && uid != null && widget.db != null
+        ? Builder(
+            builder: (ctx) => AdminConsole(
+              widget.db!,
+              onToggleTheme: () => setState(
+                () => theme = Theme.of(ctx).brightness == Brightness.dark
+                    ? ThemeMode.light
+                    : ThemeMode.dark,
+              ),
+            ),
+          )
         : Builder(
             builder: (ctx) {
               void select(int n) => setState(() => tab = n);

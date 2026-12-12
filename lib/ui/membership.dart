@@ -19,7 +19,6 @@ class MembershipScreen extends StatefulWidget {
 }
 
 class _MembershipState extends TaskState<MembershipScreen> {
-  final reference = TextEditingController();
   DateTime? until;
   Json? last;
   bool get active => until?.isAfter(DateTime.now()) ?? false;
@@ -28,12 +27,6 @@ class _MembershipState extends TaskState<MembershipScreen> {
   void initState() {
     super.initState();
     load();
-  }
-
-  @override
-  void dispose() {
-    reference.dispose();
-    super.dispose();
   }
 
   Future<void> load() => run(() async {
@@ -47,15 +40,7 @@ class _MembershipState extends TaskState<MembershipScreen> {
   });
 
   Future<void> submit() => run(() async {
-    final text = reference.text.trim();
-    if (text.length < 3 || text.length > 100) {
-      throw const PostgrestException(message: 'invalid_reference');
-    }
-    await widget.db.rpc(
-      'request_payment',
-      params: {'transfer_reference': text},
-    );
-    reference.clear();
+    await widget.db.rpc('request_premium');
     until = membershipDate(await widget.db.rpc('paid_until'));
     final rows = await widget.db
         .from('payment_requests')
@@ -136,11 +121,6 @@ class _MembershipState extends TaskState<MembershipScreen> {
           ],
           const Text(Mn.paymentHelp),
           gap,
-          TextField(
-            controller: reference,
-            maxLength: 100,
-            decoration: const InputDecoration(labelText: Mn.reference),
-          ),
           FilledButton(
             onPressed: busy ? null : submit,
             child: const Text(Mn.submitPayment),
@@ -219,7 +199,10 @@ class _InboxState extends TaskState<PaymentInbox> {
                   '${r['username']} · ${r['email']}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text('${Mn.reference}: ${r['reference']}'),
+                if (r['reference'] != null)
+                  Text('${Mn.reference}: ${r['reference']}')
+                else
+                  const Text(Mn.premiumRequest),
                 if (membershipDate(r['submitted_at']) case final at?)
                   Text(billingDate(at)),
                 const SizedBox(height: 8),

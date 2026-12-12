@@ -73,6 +73,8 @@ String message(Object e) {
         return Mn.selfReview;
       case 'invalid_reference':
         return Mn.invalidReference;
+      case 'admin_account':
+        return Mn.adminAccount;
       case 'already_active':
         return Mn.alreadyActive;
       case 'already_reviewed':
