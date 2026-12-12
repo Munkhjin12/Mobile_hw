@@ -10,7 +10,7 @@ import 'package:shatarplus/chess/position.dart';
 void main() {
   final key = Platform.environment['LOCAL_ANON_KEY'] ?? '';
   test(
-    'Auth, quota, RLS, Plus, matchmaking, Realtime, server moves and Elo',
+    'Freemium + admin-approved Premium, auth, RLS, matchmaking, Realtime, server moves and Elo',
     () async {
       final clients = List.generate(
         2,
@@ -44,15 +44,73 @@ void main() {
           );
         }
         final a = clients.first, b = clients.last;
+        // Freemium: a free account starts with 5 puzzles for the day.
+        final free = await quota(a, 'puzzle');
+        expect(free['allowed'], true);
+        expect(free['remaining'], 4);
+        // The isolated local stack seeds only the test reviewer role.
+        final role = await Process.run('docker', [
+          'exec',
+          'supabase_db_shatarplus',
+          'psql',
+          '-U',
+          'postgres',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          "update public.profiles set is_admin=true where id='${ids.last}'::uuid",
+        ]);
+        expect(role.exitCode, 0, reason: role.stderr.toString());
+        final req = await a.rpc(
+          'request_payment',
+          params: {'transfer_reference': 'local-${ids.first}'},
+        );
+        await b.rpc(
+          'review_payment',
+          params: {
+            'request_id': req,
+            'approve': true,
+            'expires_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(days: 1))
+                .toIso8601String(),
+          },
+        );
+        final admin = await Process.run('docker', [
+          'exec',
+          'supabase_db_shatarplus',
+          'psql',
+          '-U',
+          'postgres',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          "update public.profiles set is_admin=true where id='${ids.first}'::uuid",
+        ]);
+        expect(admin.exitCode, 0, reason: admin.stderr.toString());
+        final req2 = await b.rpc(
+          'request_payment',
+          params: {'transfer_reference': 'local-${ids.last}'},
+        );
+        await a.rpc(
+          'review_payment',
+          params: {
+            'request_id': req2,
+            'approve': true,
+            'expires_at': DateTime.now()
+                .toUtc()
+                .add(const Duration(days: 1))
+                .toIso8601String(),
+          },
+        );
         final tickets = await Future.wait(
           List.generate(4, (_) => quota(a, 'puzzle')),
         );
         expect(
-          tickets.where((r) => r['allowed'] == true).map((r) => r['remaining']),
-          unorderedEquals([2, 1, 0]),
+          tickets.every((t) => t['allowed'] && t['remaining'] == null),
+          true,
         );
-        expect(tickets.where((r) => r['allowed'] == false).length, 1);
-        final id = tickets.firstWhere((r) => r['allowed'])['ticket'];
+        final id = tickets.first['ticket'];
         final state = await a.rpc(
           'puzzle_state',
           params: {'attempt': id, 'show_hint': true},
@@ -76,10 +134,10 @@ void main() {
         expect(undone['status'], 'active');
         expect(undone['played'], state['played']);
         expect(undone['revision'], failed['revision'] + 1);
-        expect((await quota(a, 'puzzle'))['allowed'], false);
+        expect((await quota(a, 'puzzle'))['allowed'], true);
         final analysis = await quota(a, 'analysis');
-        expect(analysis['remaining'], 0);
-        expect((await quota(a, 'analysis'))['allowed'], false);
+        expect(analysis['remaining'], isNull);
+        expect((await quota(a, 'analysis'))['allowed'], true);
         await a
             .from('analyses')
             .update({
@@ -88,7 +146,6 @@ void main() {
               },
             })
             .eq('id', analysis['ticket']);
-        await a.rpc('activate_plus');
         expect((await quota(a, 'analysis'))['remaining'], isNull);
         expect(await a.rpc('join_queue', params: {'seconds': 300}), isNull);
         final gid = await b.rpc('join_queue', params: {'seconds': 300});

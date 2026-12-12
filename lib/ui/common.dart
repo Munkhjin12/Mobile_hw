@@ -41,14 +41,22 @@ ThemeData appTheme(Brightness brightness) {
   );
 }
 
+/// Тоглолтын дэлгэцэд хөлгийг захаас зах хүртэл тавихын тулд flush: true.
+/// Бусад элементийг [inset]-ээр ороож хажуугийн зайтай болгоно.
+Widget inset(Widget child) =>
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: child);
+
 class Body extends StatelessWidget {
   final List<Widget> children;
-  const Body(this.children, {super.key});
+  final bool flush;
+  const Body(this.children, {this.flush = false, super.key});
   @override
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 26),
+      padding: flush
+          ? const EdgeInsets.fromLTRB(0, 8, 0, 26)
+          : const EdgeInsets.fromLTRB(18, 12, 18, 26),
       children: [
         Center(
           child: ConstrainedBox(
@@ -86,7 +94,23 @@ class ActionTile extends StatelessWidget {
     elevation: 0,
     child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Theme.of(context).brightness == Brightness.dark
+              ? forest
+              : lime,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(
+          icon,
+          size: 22,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? lime
+              : forest,
+        ),
+      ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),

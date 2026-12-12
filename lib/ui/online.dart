@@ -157,7 +157,8 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
   Timer? polling, tick;
   Duration offset = Duration.zero;
   int sequence = 0;
-  bool syncError = false;
+  bool syncError = false, flipped = false;
+  bool? wasDone;
   DateTime? lastClaim;
   @override
   void initState() {
@@ -212,12 +213,16 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
           ? Position.replay(line)
           : pos!;
       final middle = before.add(DateTime.now().difference(before) ~/ 2);
+      final finished = g['finished_at'] != null;
+      final announce = wasDone == false && finished;
+      wasDone = finished;
       setState(() {
         game = g;
         pos = board;
         syncError = false;
         offset = DateTime.parse(s['now']).difference(middle);
       });
+      if (announce) announceResult(g);
     } catch (_) {
       if (mounted && seq == sequence) setState(() => syncError = true);
     }
@@ -263,24 +268,38 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Widget player(Json g, String side) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Flexible(
-        child: Text(
-          g[side == 'w' ? 'white_name' : 'black_name'],
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      Text(
-        clockLabel(remainingMs(g, side, now)),
-        style: const TextStyle(
-          fontSize: 23,
-          fontFamily: 'monospace',
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    ],
+  void announceResult(Json g) {
+    final uid = widget.db.auth.currentUser?.id;
+    final side = g['white_id'] == uid ? 'w' : 'b';
+    final delta = g['rating_delta'] as int?;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final analyze = await showResult(
+        context,
+        title: g['winner'] == null
+            ? Mn.draw
+            : g['winner'] == side
+            ? Mn.won
+            : Mn.lost,
+        reason: Mn.reasons[g['reason']] ?? '',
+        delta: delta == null ? null : (side == 'w' ? delta : -delta),
+        rated: true,
+        primary: Mn.analyze,
+        secondary: Mn.close,
+      );
+      if (analyze == true && mounted && pos != null) {
+        await openAnalysis(context, widget.db, pos!.line);
+      }
+    });
+  }
+
+  Widget player(Json g, String side) => PlayerStrip(
+    name: g[side == 'w' ? 'white_name' : 'black_name'],
+    rating: g[side == 'w' ? 'white_rating' : 'black_rating'] as int?,
+    detail: side == 'w' ? Mn.white : Mn.black,
+    white: side == 'w',
+    active: g['finished_at'] == null && g['turn'] == side,
+    clock: clockLabel(remainingMs(g, side, now)),
   );
   @override
   Widget build(BuildContext context) {
@@ -291,39 +310,39 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
     final done = g?['finished_at'] != null, myTurn = g?['turn'] == side;
     return Scaffold(
       appBar: AppBar(title: const Text(Mn.online)),
-      body: Body([
+      body: Body(flush: true, [
         if (syncError)
-          TextButton(onPressed: refresh, child: const Text(Mn.tryAgain)),
-        feedback,
+          inset(TextButton(onPressed: refresh, child: const Text(Mn.tryAgain))),
+        inset(feedback),
         if (g == null || p == null)
-          const Text(Mn.clockSync)
+          inset(const Text(Mn.clockSync))
         else ...[
-          player(g, side == 'w' ? 'b' : 'w'),
-          gap,
+          inset(player(g, side == 'w' ? 'b' : 'w')),
+          const SizedBox(height: 10),
+          MoveStrip(p),
           Board(
             p,
-            black: side == 'b',
+            black: (side == 'b') != flipped,
             onMove: !done && myTurn && !busy ? move : null,
           ),
-          gap,
-          player(g, side),
-          gap,
-          Text(
-            done
-                ? "${g['winner'] == null ? Mn.draw : (g['winner'] == side ? Mn.won : Mn.lost)} · ${Mn.reasons[g['reason']]}"
-                : myTurn
-                ? Mn.turn
-                : Mn.waiting,
-            style: Theme.of(context).textTheme.titleMedium,
+          const SizedBox(height: 10),
+          inset(player(g, side)),
+          const SizedBox(height: 8),
+          inset(
+            Text(
+              done
+                  ? "${g['winner'] == null ? Mn.draw : (g['winner'] == side ? Mn.won : Mn.lost)} · ${Mn.reasons[g['reason']]}"
+                  : myTurn
+                  ? Mn.turn
+                  : Mn.waiting,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
-          gap,
-          if (done)
-            AnalyzeButton(widget.db, p.line)
-          else ...[
-            if (g['draw_from'] != null && g['draw_from'] != uid) ...[
-              const Text(Mn.drawRequest),
-              Wrap(
+          if (!done && g['draw_from'] != null && g['draw_from'] != uid)
+            inset(
+              Row(
                 children: [
+                  const Expanded(child: Text(Mn.drawRequest)),
                   TextButton(
                     onPressed: busy ? null : () => action('accept'),
                     child: const Text(Mn.accept),
@@ -334,26 +353,40 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
                   ),
                 ],
               ),
-            ] else
-              OutlinedButton(
-                onPressed: busy || g['draw_from'] != null
+            ),
+          inset(
+            GameActionBar([
+              GameAction(
+                Icons.flag_outlined,
+                Mn.resign,
+                done || busy
+                    ? null
+                    : () async {
+                        if (await confirm(
+                              context,
+                              Mn.resignConfirm,
+                              Mn.resign,
+                            ) &&
+                            mounted) {
+                          await action('resign');
+                        }
+                      },
+              ),
+              GameAction(
+                Icons.handshake_outlined,
+                g['draw_from'] == null ? Mn.offer : Mn.offered,
+                done || busy || g['draw_from'] != null
                     ? null
                     : () => action('offer'),
-                child: Text(g['draw_from'] == null ? Mn.offer : Mn.offered),
               ),
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      if (await confirm(context, Mn.resignConfirm, Mn.resign) &&
-                          mounted) {
-                        await action('resign');
-                      }
-                    },
-              child: const Text(Mn.resign),
-            ),
-          ],
-          MoveSummary(p),
+              GameAction(
+                Icons.swap_vert,
+                Mn.flipBoard,
+                () => setState(() => flipped = !flipped),
+              ),
+            ]),
+          ),
+          if (done) inset(AnalyzeButton(widget.db, p.line)),
         ],
       ]),
     );

@@ -19,7 +19,7 @@ class OfflineScreen extends StatefulWidget {
 class _OfflineState extends State<OfflineScreen> {
   c.Color side = c.Color.WHITE;
   int level = 2;
-  bool setup = true;
+  bool setup = true, flipped = false;
   String? shown;
   Offline get m => widget.model;
   @override
@@ -47,19 +47,20 @@ class _OfflineState extends State<OfflineScreen> {
           m.reason == null) {
         return;
       }
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(result),
-          content: Text(Mn.reasons[m.reason]!),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(Mn.review),
-            ),
-          ],
-        ),
-      );
+      showResult(
+        context,
+        title: result,
+        reason: Mn.reasons[m.reason]!,
+        primary: Mn.analyze,
+        secondary: Mn.newGame,
+      ).then((choice) {
+        if (!mounted) return;
+        if (choice == true) {
+          openAnalysis(context, widget.db, List.of(m.pos.line));
+        } else if (choice == false) {
+          setState(() => setup = true);
+        }
+      });
     });
   }
 
@@ -78,6 +79,7 @@ class _OfflineState extends State<OfflineScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text(Mn.offline)),
     body: Body(
+      flush: !setup,
       setup
           ? [
               heading(context, Mn.setup),
@@ -118,68 +120,77 @@ class _OfflineState extends State<OfflineScreen> {
               const Text(Mn.offlineResult),
             ]
           : [
-              Text(
-                '${Mn.computer}   ·   ${Mn.levels[m.level - 1]}',
-                style: Theme.of(context).textTheme.titleMedium,
+              inset(
+                PlayerStrip(
+                  name: Mn.computer,
+                  detail: m.thinking ? Mn.thinking : Mn.levels[m.level - 1],
+                  white: m.human == c.Color.BLACK,
+                  active: !m.myTurn && m.reason == null,
+                ),
               ),
-              gap,
+              const SizedBox(height: 10),
+              MoveStrip(m.pos),
               Board(
                 m.pos,
-                black: m.human == c.Color.BLACK,
+                black: (m.human == c.Color.BLACK) != flipped,
                 onMove: m.myTurn ? m.move : null,
               ),
-              gap,
-              Text(
-                m.reason != null
-                    ? '$result · ${Mn.reasons[m.reason]}'
-                    : m.thinking
-                    ? Mn.thinking
-                    : '${m.pos.game.in_check ? '${Mn.check} · ' : ''}${Mn.turn}',
-                style: Theme.of(context).textTheme.titleMedium,
+              const SizedBox(height: 10),
+              inset(
+                PlayerStrip(
+                  name: Mn.you,
+                  white: m.human == c.Color.WHITE,
+                  active: m.myTurn,
+                  detail: m.reason != null
+                      ? '$result · ${Mn.reasons[m.reason]}'
+                      : '${m.pos.game.in_check ? '${Mn.check} · ' : ''}${m.myTurn ? Mn.turn : Mn.waiting}',
+                ),
               ),
               if (m.engineError)
-                TextButton(onPressed: m.reply, child: const Text(Mn.retry)),
-              gap,
-              Wrap(
-                spacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: m.canUndo ? m.undo : null,
-                    icon: const Icon(Icons.undo),
-                    label: const Text(Mn.undo),
+                inset(
+                  TextButton(onPressed: m.reply, child: const Text(Mn.retry)),
+                ),
+              const SizedBox(height: 8),
+              inset(
+                GameActionBar([
+                  GameAction(
+                    Icons.flag_outlined,
+                    Mn.resign,
+                    m.reason != null
+                        ? null
+                        : () async {
+                            if (await confirm(
+                                  context,
+                                  Mn.resignConfirm,
+                                  Mn.resign,
+                                ) &&
+                                mounted) {
+                              m.resign();
+                            }
+                          },
                   ),
-                  if (m.reason == null)
-                    TextButton(
-                      onPressed: () async {
-                        if (await confirm(
-                              context,
-                              Mn.resignConfirm,
-                              Mn.resign,
-                            ) &&
-                            mounted) {
-                          m.resign();
-                        }
-                      },
-                      child: const Text(Mn.resign),
-                    ),
-                  TextButton(
-                    onPressed: () async {
-                      if (m.reason != null ||
-                          await confirm(context, Mn.replace, Mn.newGame)) {
-                        if (mounted) setState(() => setup = true);
-                      }
-                    },
-                    child: const Text(Mn.newGame),
+                  GameAction(Icons.undo, Mn.undo, m.canUndo ? m.undo : null),
+                  GameAction(
+                    Icons.swap_vert,
+                    Mn.flipBoard,
+                    () => setState(() => flipped = !flipped),
                   ),
-                ],
+                  GameAction(Icons.add, Mn.newGame, () async {
+                    if (m.reason != null ||
+                        await confirm(context, Mn.replace, Mn.newGame)) {
+                      if (mounted) setState(() => setup = true);
+                    }
+                  }),
+                ]),
               ),
               if (m.reason != null)
-                AnalyzeButton(
-                  widget.db,
-                  m.pos.line,
-                  key: ValueKey(m.pos.line.join()),
+                inset(
+                  AnalyzeButton(
+                    widget.db,
+                    m.pos.line,
+                    key: ValueKey(m.pos.line.join()),
+                  ),
                 ),
-              MoveSummary(m.pos),
             ],
     ),
   );

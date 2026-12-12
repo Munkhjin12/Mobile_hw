@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../mn.dart';
 
 typedef Json = Map<String, dynamic>;
-Future<SupabaseClient?> connectCloud() async {
+Future<SupabaseClient?> connectCloud({bool detectSessionInUri = true}) async {
   const overrideUrl = String.fromEnvironment('SUPABASE_URL');
   const overrideKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   const offline = bool.fromEnvironment('OFFLINE_ONLY');
@@ -17,8 +17,34 @@ Future<SupabaseClient?> connectCloud() async {
       ? overrideKey
       : bundled['SUPABASE_PUBLISHABLE_KEY'] as String;
   if (url.isEmpty || key.isEmpty) return null;
-  await Supabase.initialize(url: url, publishableKey: key);
+  await Supabase.initialize(
+    url: url,
+    publishableKey: key,
+    authOptions: FlutterAuthClientOptions(
+      detectSessionInUri: detectSessionInUri,
+    ),
+  );
   return Supabase.instance.client;
+}
+
+String recoveryRequestError(AuthException e) {
+  final status = int.tryParse(e.statusCode ?? '');
+  if (status == 429 ||
+      e.code == 'over_email_send_rate_limit' ||
+      e.code == 'over_request_rate_limit') {
+    return Mn.emailRateLimit;
+  }
+  if (e.code == 'email_address_not_authorized') return Mn.emailSenderRestricted;
+  if (e.code == 'email_address_invalid') return Mn.invalidEmail;
+  if (e is AuthRetryableFetchException && status == null) {
+    return Mn.recoveryNetworkError;
+  }
+  if (e.message.toLowerCase().contains('sending recovery email')) {
+    return Mn.recoveryMailError;
+  }
+  return status == null
+      ? Mn.recoveryRequestFailed
+      : '${Mn.recoveryRequestFailed} (HTTP $status)';
 }
 
 String message(Object e) {
@@ -38,6 +64,20 @@ String message(Object e) {
   }
   if (e is PostgrestException && e.message.contains('no_puzzles')) {
     return Mn.noPuzzle;
+  }
+  if (e is PostgrestException) {
+    switch (e.message) {
+      case 'reference_used':
+        return Mn.paymentUsed;
+      case 'self_review':
+        return Mn.selfReview;
+      case 'invalid_reference':
+        return Mn.invalidReference;
+      case 'already_active':
+        return Mn.alreadyActive;
+      case 'already_reviewed':
+        return Mn.checkStatus;
+    }
   }
   if (e is FormatException) return Mn.invalidPuzzle;
   return Mn.error;

@@ -4,6 +4,8 @@ import '../data/cloud.dart';
 import '../chess/position.dart';
 import '../mn.dart';
 import 'common.dart';
+import 'membership.dart';
+import 'password_recovery.dart';
 
 String? get _redirect => Uri.base.scheme == 'https' || Uri.base.scheme == 'http'
     ? Uri.base.origin
@@ -23,6 +25,7 @@ class _AccountState extends TaskState<Account> {
   bool signup = false, visible = false, resend = false;
   String? info;
   Json? profile;
+  DateTime? until;
   @override
   void initState() {
     super.initState();
@@ -35,6 +38,7 @@ class _AccountState extends TaskState<Account> {
         .select()
         .eq('id', widget.db!.auth.currentUser!.id)
         .single();
+    until = membershipDate(await widget.db!.rpc('paid_until'));
   });
   @override
   void dispose() {
@@ -141,6 +145,11 @@ class _AccountState extends TaskState<Account> {
           onPressed: busy ? null : submit,
           child: Text(signup ? Mn.signup : Mn.login),
         ),
+        if (!signup)
+          TextButton(
+            onPressed: busy ? null : () => run(openPasswordRecovery),
+            child: const Text(Mn.forgotPassword),
+          ),
         if (info != null) ...[gap, Text(info!)],
         if (resend)
           TextButton(
@@ -173,10 +182,12 @@ class _AccountState extends TaskState<Account> {
         ),
         ActionTile(
           Icons.workspace_premium,
-          p['is_plus'] ? Mn.plusActive : Mn.free,
-          Mn.plusDesc,
+          until?.isAfter(DateTime.now()) == true ? Mn.paidActive : Mn.premium,
+          until?.isAfter(DateTime.now()) == true
+              ? '${Mn.validThrough} ${billingDate(until!.subtract(const Duration(microseconds: 1)))}'
+              : Mn.premiumSub,
           () async {
-            await push(context, PlusScreen(db));
+            await push(context, MembershipScreen(db));
             if (mounted) await load();
           },
         ),
@@ -184,7 +195,7 @@ class _AccountState extends TaskState<Account> {
           ActionTile(
             Icons.manage_accounts,
             Mn.admin,
-            Mn.addPuzzle,
+            '${Mn.paymentInbox} · ${Mn.addPuzzle}',
             () => push(context, AdminScreen(db)),
           ),
       ],
@@ -194,47 +205,6 @@ class _AccountState extends TaskState<Account> {
       ),
     ]);
   }
-}
-
-class PlusScreen extends StatefulWidget {
-  final SupabaseClient db;
-  final bool limit;
-  const PlusScreen(this.db, {this.limit = false, super.key});
-  @override
-  State<PlusScreen> createState() => _PlusScreenState();
-}
-
-class _PlusScreenState extends TaskState<PlusScreen> {
-  bool done = false;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text(Mn.plan)),
-    body: Body([
-      heading(context, widget.limit ? Mn.limit : Mn.plus),
-      if (widget.limit) const Text(Mn.reset),
-      gap,
-      const Icon(
-        Icons.workspace_premium_outlined,
-        size: 70,
-        color: Color(0xff849a64),
-      ),
-      gap,
-      Text(Mn.plusDesc, style: Theme.of(context).textTheme.titleLarge),
-      gap,
-      const Text(Mn.demo),
-      gap,
-      feedback,
-      FilledButton(
-        onPressed: busy || done
-            ? null
-            : () => run(() async {
-                await widget.db.rpc('activate_plus');
-                done = true;
-              }),
-        child: Text(done ? Mn.plusActive : Mn.activate),
-      ),
-    ]),
-  );
 }
 
 class AdminScreen extends StatefulWidget {
@@ -301,6 +271,8 @@ class _AdminState extends TaskState<AdminScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text(Mn.admin)),
     body: Body([
+      PaymentInbox(widget.db),
+      gap,
       heading(context, Mn.addPuzzle),
       const Text(Mn.adminHelp),
       for (var i = 0; i < 4; i++) ...[
