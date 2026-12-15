@@ -1,9 +1,20 @@
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║ board.dart — шатрын хөлөг ба тоглолтын нийтлэг блокууд           ║
+// ║                                                                  ║
+// ║ Board: хөлөг          PlayerStrip: тоглогчийн мөр, цаг           ║
+// ║ MoveStrip: нүүдлийн түүх   GameActionBar: доод товчнууд          ║
+// ║ showResult: дүнгийн цонх                                         ║
+// ║ Бүгд бие даасан тул аль ч дэлгэцэд хуулж тавихад ажиллана.       ║
+// ╚══════════════════════════════════════════════════════════════════╝
 import 'package:chess/chess.dart' as c;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../chess/position.dart';
 import '../mn.dart';
+import 'common.dart';
 
+// ───── БЛОК: Нэг дүрсний зураг ─────
+// Ж: PieceIcon('w', 'q', size: 36) — цагаан бэрс
 class PieceIcon extends StatelessWidget {
   final String side, type;
   final double? size;
@@ -17,11 +28,13 @@ class PieceIcon extends StatelessWidget {
   );
 }
 
+// ───── БЛОК: Шатрын хөлөг ─────
+// Ж: Board(pos, onMove: (m) => setState(() => pos.play(m)))
 class Board extends StatefulWidget {
-  final Position pos;
-  final bool black;
-  final String? hint;
-  final ValueChanged<String>? onMove;
+  final Position pos; // байрлал
+  final bool black; // харын талаас харах эсэх
+  final String? hint; // санамжаар тодруулах нүд
+  final ValueChanged<String>? onMove; // null бол нүүж болохгүй
 
   /// Өрсөлдөгчийн ээлжинд урьдчилан нүүдэл (premove) тавих. [premoveSide] нь
   /// тоглогчийн тал ('w' эсвэл 'b'), [premove] нь хадгалсан нүүдэл (uci).
@@ -42,10 +55,27 @@ class Board extends StatefulWidget {
 }
 
 class _BoardState extends State<Board> {
-  String? from;
-  List<c.Move> options = [];
+  // ───── ӨНГӨ: хөлөг ─────
+  // "Light" нь цайвар нүд, "Dark" нь бараан нүдний өнгө.
+  static const squareLight = Color(0xffeae2c7); // энгийн нүд
+  static const squareDark = Color(0xff829973);
+  static const lastMoveLight = Color(0xffdce3a5); // сүүлийн нүүдэл
+  static const lastMoveDark = Color(0xffa8b86e);
+  static const premoveLight = Color(0xffe08a7e); // урьдчилсан нүүдэл
+  static const premoveDark = Color(0xffc0645a);
+  static const selectedColor = Color(0xffe8c76e); // сонгосон нүд ба санамж
+  static const coordOnLight = Color(0xff566951); // a–h, 1–8 бичиг
+  static const coordOnDark = Color(0xff24392b);
+  static const dotColor = Colors.black26; // очиж болох хоосон нүдний цэг
+  static const ringColor = Colors.black38; // идэж болох дүрсний цагираг
+
+  // ───── БЛОК: Төлөв ─────
+  String? from; // сонгосон нүд
+  List<c.Move> options = []; // сонгосон дүрсний нүүдлүүд
   String? selectionFen;
   List<String> premoveTargets = [];
+
+  // ───── БЛОК: Урьдчилсан нүүдэл (premove) ─────
 
   /// Тоглогчийн ээлж болсон гэж үзээд [square]-ийн боломжит нүүдлүүд.
   /// Өрсөлдөгч хараахан нүүгээгүй тул шалгалт сул, ээлж ирэхэд дахин шалгана.
@@ -84,6 +114,8 @@ class _BoardState extends State<Board> {
     });
   }
 
+  // ───── БЛОК: Нүд дарах ─────
+  // Эхний даралт дүрсийг сонгоно, хоёр дахь нь нүүнэ.
   Future<void> tap(String square) async {
     if (widget.onMove == null && widget.onPremove != null) {
       return premoveTap(square);
@@ -97,29 +129,7 @@ class _BoardState extends State<Board> {
     if (matches.isNotEmpty) {
       var chosen = matches.first;
       if (matches.length > 1) {
-        final choice = await showDialog<c.Move>(
-          context: context,
-          builder: (ctx) => SimpleDialog(
-            title: const Text(Mn.promotion),
-            children: matches
-                .map(
-                  (m) => SimpleDialogOption(
-                    onPressed: () => Navigator.pop(ctx, m),
-                    child: Row(
-                      children: [
-                        PieceIcon(
-                          colorCode(m.color),
-                          m.promotion!.name,
-                          size: 36,
-                        ),
-                        Text(Mn.pieces[m.promotion!.name]!),
-                      ],
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        );
+        final choice = await choosePromotion(matches);
         if (!mounted || widget.pos.game.fen != fen || choice == null) return;
         chosen = choice;
       }
@@ -138,137 +148,140 @@ class _BoardState extends State<Board> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final pos = widget.pos,
-        game = pos.game,
-        fen = game.fen,
-        last = pos.line.lastOrNull;
-    final active = selectionFen == fen && widget.onMove != null;
-    final premoving = widget.onMove == null && widget.onPremove != null;
-    final pre = widget.premove;
-    return AspectRatio(
-      aspectRatio: 1,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Column(
-          children: List.generate(
-            8,
-            (y) => Expanded(
-              child: Row(
-                children: List.generate(8, (x) {
-                  final file = widget.black ? 7 - x : x,
-                      rank = widget.black ? y + 1 : 8 - y;
-                  final square =
-                          String.fromCharCode(97 + file) + rank.toString(),
-                      p = game.get(square);
-                  final dark = (file + rank).isOdd,
-                      chosen = (active || premoving) && square == from,
-                      target = premoving
-                          ? premoveTargets.contains(square)
-                          : active &&
-                                options.any((m) => m.toAlgebraic == square);
-                  final queued =
-                      pre != null &&
-                      (pre.substring(0, 2) == square ||
-                          pre.substring(2, 4) == square);
-                  final recent =
-                      last != null &&
-                      (last.substring(0, 2) == square ||
-                          last.substring(2, 4) == square);
-                  final bg = queued
-                      ? (dark
-                            ? const Color(0xffc0645a)
-                            : const Color(0xffe08a7e))
-                      : chosen || widget.hint == square
-                      ? const Color(0xffe8c76e)
-                      : recent
-                      ? (dark
-                            ? const Color(0xffa8b86e)
-                            : const Color(0xffdce3a5))
-                      : (dark
-                            ? const Color(0xff829973)
-                            : const Color(0xffeae2c7));
-                  final coord = TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: dark
-                        ? const Color(0xff24392b)
-                        : const Color(0xff566951),
-                  );
-                  return Expanded(
-                    child: Semantics(
-                      label:
-                          '$square ${p == null ? '' : Mn.pieces[p.type.name]}',
-                      button: true,
-                      selected: chosen,
-                      child: GestureDetector(
-                        key: ValueKey('square-$square'),
-                        onTap: widget.onMove == null && widget.onPremove == null
-                            ? null
-                            : () => tap(square),
-                        child: ColoredBox(
-                          color: bg,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (x == 0)
-                                Positioned(
-                                  left: 2,
-                                  top: 0,
-                                  child: Text('$rank', style: coord),
-                                ),
-                              if (y == 7)
-                                Positioned(
-                                  right: 2,
-                                  bottom: 0,
-                                  child: Text(square[0], style: coord),
-                                ),
-                              if (p != null)
-                                Padding(
-                                  padding: const EdgeInsets.all(3),
-                                  child: PieceIcon(
-                                    colorCode(p.color),
-                                    p.type.name,
-                                  ),
-                                ),
-                              if (target)
-                                Center(
-                                  child: FractionallySizedBox(
-                                    widthFactor: p == null ? 0.24 : 0.85,
-                                    heightFactor: p == null ? 0.24 : 0.85,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: p == null
-                                            ? Colors.black26
-                                            : null,
-                                        border: p == null
-                                            ? null
-                                            : Border.all(
-                                                color: Colors.black38,
-                                                width: 3,
-                                              ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
+  // ───── БЛОК: Хүү дэвших үед дүрс сонгох цонх ─────
+  Future<c.Move?> choosePromotion(List<c.Move> moves) => showDialog<c.Move>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: const Text(Mn.promotion),
+      children: [
+        for (final m in moves)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, m),
+            child: Row(
+              children: [
+                PieceIcon(colorCode(m.color), m.promotion!.name, size: 36),
+                Text(Mn.pieces[m.promotion!.name]!),
+              ],
             ),
+          ),
+      ],
+    ),
+  );
+
+  // ───── БЛОК: Нүдний дэвсгэр өнгийг сонгох ─────
+  // Дарааллаар шалгана: premove → сонгосон → сүүлийн нүүдэл → энгийн.
+  Color _squareColor(
+    String square, {
+    required bool dark,
+    required bool chosen,
+  }) {
+    bool inMove(String? move) =>
+        move != null &&
+        (move.substring(0, 2) == square || move.substring(2, 4) == square);
+    if (inMove(widget.premove)) return dark ? premoveDark : premoveLight;
+    if (chosen || widget.hint == square) return selectedColor;
+    if (inMove(widget.pos.line.lastOrNull)) {
+      return dark ? lastMoveDark : lastMoveLight;
+    }
+    return dark ? squareDark : squareLight;
+  }
+
+  // ───── БЛОК: Очиж болох нүдний тэмдэг ─────
+  // Хоосон нүдэнд цэг, дүрстэй нүдэнд цагираг зурна.
+  Widget _targetMark({required bool empty}) => Center(
+    child: FractionallySizedBox(
+      widthFactor: empty ? 0.24 : 0.85,
+      heightFactor: empty ? 0.24 : 0.85,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: empty ? dotColor : null,
+          border: empty ? null : Border.all(color: ringColor, width: 3),
+        ),
+      ),
+    ),
+  );
+
+  // ───── БЛОК: Нэг нүд (өнгө, координат, дүрс, тэмдэг) ─────
+  // [x], [y] нь дэлгэц дээрх багана, мөр (зүүн дээд булан 0, 0).
+  Widget _square(int x, int y) {
+    final file = widget.black ? 7 - x : x;
+    final rank = widget.black ? y + 1 : 8 - y;
+    final square = String.fromCharCode(97 + file) + rank.toString();
+    final piece = widget.pos.game.get(square);
+    final dark = (file + rank).isOdd;
+
+    final active = selectionFen == widget.pos.game.fen && widget.onMove != null;
+    final premoving = widget.onMove == null && widget.onPremove != null;
+    final chosen = (active || premoving) && square == from;
+    final target = premoving
+        ? premoveTargets.contains(square)
+        : active && options.any((m) => m.toAlgebraic == square);
+    final coord = TextStyle(
+      fontSize: 9,
+      fontWeight: FontWeight.w700,
+      color: dark ? coordOnDark : coordOnLight,
+    );
+
+    return Semantics(
+      label: '$square ${piece == null ? '' : Mn.pieces[piece.type.name]}',
+      button: true,
+      selected: chosen,
+      child: GestureDetector(
+        key: ValueKey('square-$square'),
+        onTap: widget.onMove == null && widget.onPremove == null
+            ? null
+            : () => tap(square),
+        child: ColoredBox(
+          color: _squareColor(square, dark: dark, chosen: chosen),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (x == 0)
+                Positioned(left: 2, top: 0, child: Text('$rank', style: coord)),
+              if (y == 7)
+                Positioned(
+                  right: 2,
+                  bottom: 0,
+                  child: Text(square[0], style: coord),
+                ),
+              if (piece != null)
+                Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: PieceIcon(colorCode(piece.color), piece.type.name),
+                ),
+              if (target) _targetMark(empty: piece == null),
+            ],
           ),
         ),
       ),
     );
   }
+
+  // ───── БЛОК: 8×8 нүдийг угсрах ─────
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: 1,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Column(
+        children: [
+          for (var y = 0; y < 8; y++)
+            Expanded(
+              child: Row(
+                children: [
+                  for (var x = 0; x < 8; x++) Expanded(child: _square(x, y)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
+// ───── БЛОК: Тоглогчийн мөр (дүрс, нэр, рейтинг, цаг) ─────
+// Ж: PlayerStrip(name: 'Бат', detail: 'Цагаан', white: true, active: true)
 class PlayerStrip extends StatelessWidget {
   final String name;
   final String detail;
@@ -288,19 +301,29 @@ class PlayerStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final iconBackground = colors.surfaceContainerHighest;
+    final nameColor = colors.onSurface;
+    final clockActive = colors.primary; // ээлж нь ирсэн цаг
+    final clockActiveText = colors.onPrimary;
+    final clockIdle = colors.surfaceContainerHighest; // хүлээж буй цаг
+    final clockIdleText = colors.onSurface;
+
     return Row(
       children: [
+        // Зүүн тал: ноёны дүрс
         Container(
           width: 38,
           height: 38,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest,
+            color: iconBackground,
             borderRadius: BorderRadius.circular(8),
           ),
           child: PieceIcon(white ? 'w' : 'b', 'k', size: 29),
         ),
         const SizedBox(width: 10),
+        // Дунд: нэр ба тайлбар
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,17 +332,18 @@ class PlayerStrip extends StatelessWidget {
                 rating == null ? name : '$name ($rating)',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(fontWeight: FontWeight.bold, color: nameColor),
               ),
               Text(detail, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),
+        // Баруун тал: цаг (зөвхөн онлайн өрөгт)
         if (clock != null)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
-              color: active ? colors.primary : colors.surfaceContainerHighest,
+              color: active ? clockActive : clockIdle,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -328,7 +352,7 @@ class PlayerStrip extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: active ? colors.onPrimary : colors.onSurface,
+                color: active ? clockActiveText : clockIdleText,
               ),
             ),
           ),
@@ -337,6 +361,7 @@ class PlayerStrip extends StatelessWidget {
   }
 }
 
+// ───── БЛОК: Нүүдлийн түүхийн мөр ─────
 /// chess.com маягийн хэвтээ нүүдлийн мөр: "1. e4 e5 2. Nf3 …", сүүлийн нүүдэл тод.
 class MoveStrip extends StatefulWidget {
   final Position pos;
@@ -367,10 +392,17 @@ class _MoveStripState extends State<MoveStrip> {
       });
     }
     final colors = Theme.of(context).colorScheme;
-    final small = Theme.of(context).textTheme.bodySmall;
+    // ӨНГӨ
+    final background = colors.surfaceContainerLow;
+    final moveColor = colors.onSurface;
+    final numberColor = colors.onSurface;
+
+    final small = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: numberColor);
     return Container(
       height: 40,
-      color: colors.surfaceContainerLow,
+      color: background,
       alignment: Alignment.centerLeft,
       child: notation.isEmpty
           ? const Padding(
@@ -391,6 +423,7 @@ class _MoveStripState extends State<MoveStrip> {
                       child: Text(
                         notation[i],
                         style: TextStyle(
+                          color: moveColor,
                           fontWeight: i == notation.length - 1
                               ? FontWeight.bold
                               : FontWeight.normal,
@@ -405,6 +438,8 @@ class _MoveStripState extends State<MoveStrip> {
   }
 }
 
+// ───── БЛОК: Нэг товчны мэдээлэл (icon, нэр, үйлдэл) ─────
+// onTap нь null бол товч бүдэг, идэвхгүй харагдана.
 class GameAction {
   final IconData icon;
   final String label;
@@ -412,6 +447,7 @@ class GameAction {
   const GameAction(this.icon, this.label, this.onTap);
 }
 
+// ───── БЛОК: Хөлгийн доорх товчнууд ─────
 /// Хөлгийн доорх icon бүхий үйлдлийн мөр.
 class GameActionBar extends StatelessWidget {
   final List<GameAction> actions;
@@ -419,6 +455,10 @@ class GameActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final activeColor = colors.onSurface;
+    final disabledColor = colors.onSurface.withValues(alpha: 0.38);
+
     return Row(
       children: [
         for (final a in actions)
@@ -433,9 +473,7 @@ class GameActionBar extends StatelessWidget {
                   children: [
                     Icon(
                       a.icon,
-                      color: a.onTap == null
-                          ? colors.onSurface.withValues(alpha: 0.38)
-                          : colors.onSurface,
+                      color: a.onTap == null ? disabledColor : activeColor,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -443,9 +481,7 @@ class GameActionBar extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
-                        color: a.onTap == null
-                            ? colors.onSurface.withValues(alpha: 0.38)
-                            : colors.onSurface,
+                        color: a.onTap == null ? disabledColor : activeColor,
                       ),
                     ),
                   ],
@@ -458,6 +494,8 @@ class GameActionBar extends StatelessWidget {
   }
 }
 
+// ───── БЛОК: Дүнгийн цонх ─────
+// Үндсэн товч дарвал true, нөгөөг дарвал false буцаана.
 /// Өрөг дууссаны дараах дүнгийн цонх (рейтингийн өөрчлөлттэй).
 Future<bool?> showResult(
   BuildContext context, {
@@ -469,6 +507,12 @@ Future<bool?> showResult(
   required String secondary,
 }) {
   final colors = Theme.of(context).colorScheme;
+  // ӨНГӨ
+  const gainColor = Color(0xff2e7d32); // рейтинг нэмэгдсэн
+  final lossColor = colors.error; // рейтинг хасагдсан
+  final sameColor = colors.onSurface; // өөрчлөгдөөгүй
+  final unratedColor = colors.primary; // рейтинггүй өрөг
+
   return showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -498,25 +542,19 @@ Future<bool?> showResult(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 color: delta == null
-                    ? colors.primary
+                    ? unratedColor
                     : delta > 0
-                    ? const Color(0xff2e7d32)
+                    ? gainColor
                     : delta < 0
-                    ? colors.error
-                    : colors.onSurface,
+                    ? lossColor
+                    : sameColor,
               ),
             ),
         ],
       ),
       actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(secondary),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(primary),
-        ),
+        SecondButton(secondary, () => Navigator.pop(ctx, false)),
+        MainButton(primary, () => Navigator.pop(ctx, true)),
       ],
     ),
   );

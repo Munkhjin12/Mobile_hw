@@ -1,12 +1,18 @@
+// engine.dart — компьютер тоглогчийн "тархи".
 import 'dart:math' as math;
 import 'package:chess/chess.dart' as c;
 import 'position.dart';
 
+// ───── БЛОК: Тохиргоо ─────
+// Түвшин 1–5 хэдэн нүүдэл гүн бодох вэ.
 const depths = [1, 1, 2, 3, 4];
 const _mate = 100000;
 const _inf = 1000000;
+// Дүрсний үнэ: хүү, морь, тэмээ, тэрэг, бэрс, ноён.
 const _value = [100, 320, 330, 500, 900, 0];
 
+// ───── БЛОК: Байрлалыг үнэлэх ─────
+// Дүрсний үнэ дээр төвд ойр, урагшилсан байдлын оноог нэмнэ.
 int _evaluate(c.Chess game) {
   var score = 0;
   for (var rank = 0; rank < 8; rank++) {
@@ -28,6 +34,8 @@ int _evaluate(c.Chess game) {
   return game.turn == c.Color.WHITE ? score : -score;
 }
 
+// ───── БЛОК: Нүүдлийг эрэмбэлэх ─────
+// Идэх, дэвших нүүдлийг түрүүлж үзвэл хайлт хурдан болно.
 int _order(c.Move m) =>
     (m.captured == null
         ? 0
@@ -35,6 +43,7 @@ int _order(c.Move m) =>
     (m.promotion == null ? 0 : _value[m.promotion!.shift]);
 String _key(c.Chess game) => game.fen.split(' ').take(4).join(' ');
 
+// ───── БЛОК: Нүүдлийн мод хайх (negamax, alpha-beta) ─────
 class _Search {
   final c.Chess game = c.Chess();
   final counts = <String, int>{};
@@ -81,6 +90,8 @@ class _Search {
 }
 
 // Serializable input and output allow the UI to run this function in an isolate.
+// ───── БЛОК: Компьютерийн нүүдлийг сонгох ─────
+// 1-р түвшин заримдаа санамсаргүй нүүнэ.
 String? chooseMove(Map<String, dynamic> input) {
   final search = _Search(input), game = search.game;
   if (game.game_over) return null;
@@ -103,6 +114,7 @@ String? chooseMove(Map<String, dynamic> input) {
   return selected == null ? null : uci(selected);
 }
 
+// ───── БЛОК: Алдсан оноогоор нүүдлийг ангилах ─────
 String classify(int loss) => loss == 0
     ? 'best'
     : loss <= 40
@@ -113,6 +125,7 @@ String classify(int loss) => loss == 0
     ? 'mistake'
     : 'blunder';
 
+// ───── БЛОК: Шинжилгээнд нэг нүүдлийг үнэлэх ─────
 Map<String, dynamic> analyzePly(Map<String, dynamic> input) {
   final search = _Search(input), game = search.game;
   final legal = game.generate_moves();

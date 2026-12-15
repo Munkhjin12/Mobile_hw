@@ -1,6 +1,8 @@
+// lesson.dart — гарааны хичээлийн логик. Агуулга нь i18n/openings_mn.dart.
 import 'package:chess/chess.dart' as c;
 import 'position.dart';
 
+// ───── БЛОК: Нэг дасгал (нүүдлүүд, даалгаврууд, дүгнэлт) ─────
 class Drill {
   final String moves;
   final List<String> prompts;
@@ -8,6 +10,7 @@ class Drill {
   const Drill(this.moves, this.prompts, this.takeaway);
 }
 
+// ───── БЛОК: Нэг хичээл (урхи тавих ба хамгаалах дасгалтай) ─────
 class OpeningLesson {
   final String title, theme, setup, mistake;
   final int? videoSecond;
@@ -23,6 +26,7 @@ class OpeningLesson {
   );
 }
 
+// ───── БЛОК: Хичээлийн явц ─────
 class LessonRun {
   final OpeningLesson lesson;
   final bool defend;
@@ -37,6 +41,7 @@ class LessonRun {
   int get step => index ~/ 2;
   String get expected => _line[index];
   String get expectedSan => _san[index];
+  // ───── БЛОК: Эхлэх байрлал ба зөв нүүдлүүдийг бэлдэх ─────
   LessonRun(this.lesson, {required this.defend}) {
     final parser = c.Chess();
     String parse(String san) {
@@ -55,6 +60,8 @@ class LessonRun {
       _san.add(s);
     }
   }
+  // ───── БЛОК: Нүүдэл шалгах ─────
+  // Зөв бол өрсөлдөгчийн хариуг өөрөө нүүнэ. Буруу бол false буцаана.
   bool play(String move) {
     if (done || move != expected) return false;
     pos.play(_line[index++]);
@@ -62,6 +69,7 @@ class LessonRun {
     return true;
   }
 
+  // ───── БЛОК: Нэг алхам буцаах ─────
   void undo() {
     if (index == 0) return;
     final plies = index.isOdd ? 1 : 2;

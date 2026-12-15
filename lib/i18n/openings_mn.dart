@@ -1,5 +1,10 @@
+// openings_mn.dart — гарааны урхины хичээлүүдийн агуулга.
 import '../chess/lesson.dart';
 
+// ───── БЛОК: Хичээлүүдийн жагсаалт ─────
+// Бүтэц: нэр, тайлбар, бичлэгийн секунд, эхний нүүдлүүд, алдаа нүүдэл,
+// урхи тавих дасгал, хамгаалах дасгал.
+// Хичээлийн дарааллыг солиход жагсаалт дээрх байр нь солигдоно.
 // Each setup stops before the opponent's tempting move. Attack and defense
 // branch from the same decision, so the learner can practice both colors.
 const openingLessons = [

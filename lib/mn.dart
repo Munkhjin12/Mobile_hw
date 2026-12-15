@@ -1,6 +1,10 @@
+// mn.dart — аппын бүх монгол текст.
+// Дэлгэц дээрх үгийг солих бол зөвхөн эндээс өөрчилнө.
 abstract final class Mn {
   static const undoUpdate =
       'Буцаах үйлдлийг идэвхжүүлэхийн тулд серверийг шинэчилнэ үү.';
+
+  // ───── Гарааны урхи ─────
   static const openings = 'Гарааны урхи';
   static const openingsSub = 'Урхи тавьж, хамгаалах нүүдлээ давтаарай.';
   static const attack = 'Урхи тавих';
@@ -17,6 +21,7 @@ abstract final class Mn {
   static const linkCopied = 'Бичлэгийн холбоосыг хууллаа.';
   static const otherLessons = 'Нэмэлт дасгал';
 
+  // ───── Нүүр хуудас ба доод цэс ─────
   static const brand = "ShatarPlus";
   static const home = "Нүүр";
   static const play = "Тоглох";
@@ -32,10 +37,13 @@ abstract final class Mn {
   static const heroTop = "ӨДРИЙН ДАСГАЛ";
   static const heroTitle = "Нүүдлээ\nолоорой.";
   static const heroBody = "Тактикийн бодлогоор ур чадвараа сориорой.";
+  static const newfile = "Шинэ файл";
   static const heroButton = "Бодлого бодох";
   static const practice = "Дасгал";
   static const offlineSub = "5 түвшин · Рейтинггүй";
   static const onlineSub = "3, 5, 10 минут · Рейтингтэй";
+
+  // ───── Компьютертэй тоглох, нийтлэг тоглолт ─────
   static const setup = "Өргийн тохиргоо";
   static const color = "Таны тал";
   static const white = "Цагаан";
@@ -67,6 +75,8 @@ abstract final class Mn {
   static const lost = "Та хожигдлоо";
   static const draw = "Тэнцлээ";
   static const finished = "Өрөг дууслаа";
+
+  // ───── Өрөг дуусах шалтгаан ба дүрсний нэр ─────
   static const reasons = {
     "mate": "Мад",
     "stalemate": "Пат",
@@ -86,9 +96,13 @@ abstract final class Mn {
     "k": "Ноён",
   };
   static const theme = "Өнгөний горим солих";
+  static const pickColor = "Аппын өнгө сонгох";
+  static const pickPlace = "Мөрийн байрлал сонгох";
   static const back = "Буцах";
   static const active = "Үргэлжилж буй өрөг";
   static const guest = "Зочин";
+
+  // ───── Нэвтрэх, бүртгүүлэх, нууц үг ─────
   static const account = "Миний бүртгэл";
   static const login = "Нэвтрэх";
   static const signup = "Бүртгүүлэх";
@@ -146,6 +160,8 @@ abstract final class Mn {
       "Холболт эсвэл оруулсан мэдээллээ шалгаад дахин оролдоно уу.";
   static const retry = "Дахин оролдох";
   static const busy = "Түр хүлээнэ үү…";
+
+  // ───── Шатрын бодлого ─────
   static const puzzles = "Шатрын бодлого";
   static const puzzleDesc = "Зөв нүүдлийн дарааллыг олоорой.";
   static const openPuzzle = "Бодлого эхлүүлэх";
@@ -155,6 +171,8 @@ abstract final class Mn {
   static const failed = "Нүүдэл тохирсонгүй.";
   static const noPuzzle = "Одоогоор бодлого алга.";
   static const sideToMove = "нүүх ээлжтэй";
+
+  // ───── Өргийн шинжилгээ ─────
   static const analysis = "Өргийн шинжилгээ";
   static const analyze = "Өргөө шинжлэх";
   static const analyzing = "Нүүдлийг шинжилж байна";
@@ -167,6 +185,8 @@ abstract final class Mn {
   static const mistake = "Алдаа";
   static const blunder = "Ноцтой алдаа";
   static const expected = "Шилдэг нүүдэл";
+
+  // ───── Premium эрх ─────
   static const membership = 'Premium эрх';
   static const premium = 'ShatarPlus Premium';
   static const premiumSub =
@@ -191,8 +211,12 @@ abstract final class Mn {
       'Хүсэлт илгээхэд админ руу очно. Админ шалгаж баталгаажуулсны дараа Premium нээгдэнэ.';
   static const reference = 'Гүйлгээний дугаар';
   static const submitPayment = 'Premium хүсэлт илгээх';
+
+  // ───── Урьдчилсан нүүдэл ─────
   static const premoveSet = 'Урьдчилсан нүүдэл';
   static const premoveHint = 'урьдчилж нүүж болно';
+
+  // ───── Админы хэсэг ─────
   static const adminConsole = 'ShatarPlus Админ';
   static const dashboard = 'Самбар';
   static const requests = 'Хүсэлтүүд';
@@ -222,6 +246,8 @@ abstract final class Mn {
   static const paymentUsed = 'Энэ гүйлгээг өмнө нь баталгаажуулсан байна.';
   static const selfReview = 'Өөрийн хүсэлтийг өөр админаар батлуулна уу.';
   static const alreadyActive = 'Таны Premium эрх идэвхтэй байна.';
+
+  // ───── Өдрийн эрхийн хязгаар ─────
   static const limitReached = 'Өнөөдрийн үнэгүй эрх дууслаа';
   static const limitHelp =
       'Улаанбаатарын цагаар шөнө дунд шинэчлэгдэнэ. Хязгааргүй ашиглахыг хүсвэл Premium хүсэлт илгээнэ үү.';
@@ -229,6 +255,8 @@ abstract final class Mn {
   static const freeHint = 'Үнэгүй: өдөрт 5 бодлого, 1 шинжилгээ.';
   static const loginForOnline =
       'Онлайн өрөг болон бодлогын явц, рейтинг хадгалахын тулд үнэгүй бүртгэлээр нэвтэрнэ үү.';
+
+  // ───── Найзтайгаа тоглох ─────
   static const passPlay = 'Найзтайгаа тоглох';
   static const passPlaySub = 'Нэг төхөөрөмж дээр 2 тоглогч · Бүртгэлгүй';
   static const flipEachTurn = 'Ээлж бүрт хөлгийг эргүүлэх';
@@ -237,6 +265,8 @@ abstract final class Mn {
   static const whiteWins = 'Цагаан хожлоо';
   static const blackWins = 'Хар хожлоо';
   static const flipBoard = 'Хөлөг эргүүлэх';
+
+  // ───── Нүүр хуудасны нэмэлт текст ─────
   static const greeting = 'Сайн байна уу';
   static const guestHelp =
       'Компьютер, найзтайгаа бүртгэлгүй тоглоорой. Онлайн тоглохдоо үнэгүй бүртгүүлнэ.';
@@ -244,6 +274,8 @@ abstract final class Mn {
   static const quickPlay = 'Онлайн өрөг';
   static const quickPlayHelp =
       'Хугацаагаа сонгоод ойролцоо рейтингтэй өрсөлдөгч олно.';
+
+  // ───── Админ: бодлого нэмэх ─────
   static const admin = "Удирдлага";
   static const users = "Хэрэглэгчид";
   static const addPuzzle = "Бодлого нэмэх";
@@ -252,9 +284,11 @@ abstract final class Mn {
   static const themes = "Сэдвүүд";
   static const saved = "Хадгаллаа.";
   static const invalidPuzzle =
-      "Байрлал, нүүдлийн дараалал болон рейтинкийг шалгана уу.";
+      "Байрлал, нүүдлийн дараалал болон рейтингийг шалгана уу.";
   static const adminHelp =
       "Эхний нүүдэл нь өрсөлдөгчийн бэлтгэх нүүдэл. Дараа нь бодогчийн нүүдлийг оруулна уу.";
+
+  // ───── Онлайн тоглолт ─────
   static const control = "Хугацаа";
   static const minutes = "мин";
   static const find = "Өрсөлдөгч хайх";

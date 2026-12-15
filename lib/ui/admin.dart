@@ -1,3 +1,9 @@
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║ admin.dart — админы удирдлагын хэсэг                             ║
+// ║                                                                  ║
+// ║ Самбар, Хүсэлтүүд, Хэрэглэгчид, Puzzle гэсэн 4 хуудастай.        ║
+// ║ Хүсэлтүүдийн жагсаалт: lib/ui/membership.dart (PaymentInbox)     ║
+// ╚══════════════════════════════════════════════════════════════════╝
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../chess/position.dart';
@@ -6,6 +12,7 @@ import '../mn.dart';
 import 'common.dart';
 import 'membership.dart';
 
+// ═════ ДЭЛГЭЦ: Админы үндсэн хүрээ ═════
 /// Админ данс нэвтрэхэд тоглох хэсгийн оронд гарах тусдаа удирдлагын interface.
 class AdminConsole extends StatefulWidget {
   final SupabaseClient db;
@@ -16,86 +23,135 @@ class AdminConsole extends StatefulWidget {
 }
 
 class _AdminConsoleState extends State<AdminConsole> {
-  int tab = 0;
+  // ───── БЛОК: Төлөв ─────
+  int tab = 0; // 0 Самбар, 1 Хүсэлтүүд, 2 Хэрэглэгчид, 3 Puzzle
   // Самбараас "Хүсэлтүүд" рүү шилжихэд жагсаалтыг шинээр ачаална.
   int inboxVersion = 0;
 
+  void openRequests() => setState(() {
+    tab = 1;
+    inboxVersion++;
+  });
+
+  // ───── БЛОК: Дээд мөр (лого, горим солих, гарах) ─────
+  AppBar _appBar() {
+    // ӨНГӨ
+    final background = Theme.of(context).colorScheme.surface;
+    final iconColor = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return AppBar(
+      backgroundColor: background,
+      title: const BrandTitle(Mn.adminConsole),
+      actions: [
+        ThemeButton(widget.onToggleTheme),
+        IconButton(
+          tooltip: Mn.logout,
+          color: iconColor,
+          onPressed: () => widget.db.auth.signOut(),
+          icon: const Icon(Icons.logout),
+        ),
+      ],
+    );
+  }
+
+  // ───── БЛОК: Доод цэс ─────
+  // Дараалал нь build доторх хуудасны дараалалтай таарах ёстой.
+  Widget _bottomNav() {
+    final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final background = colors.surfaceContainer;
+    final selectedColor = colors.secondaryContainer;
+
+    return NavigationBar(
+      backgroundColor: background,
+      indicatorColor: selectedColor,
+      selectedIndex: tab,
+      onDestinationSelected: (n) => setState(() => tab = n),
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.dashboard_outlined),
+          label: Mn.dashboard,
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.workspace_premium_outlined),
+          label: Mn.requests,
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.people_alt_outlined),
+          label: Mn.users,
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.extension_outlined),
+          label: Mn.puzzle,
+        ),
+      ],
+    );
+  }
+
+  // ───── БЛОК: Дэлгэцийг угсрах ─────
   @override
   Widget build(BuildContext context) {
     final db = widget.db;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset('assets/icon.png', width: 32, height: 32),
-            ),
-            const SizedBox(width: 9),
-            const Text(
-              Mn.adminConsole,
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: Mn.theme,
-            onPressed: widget.onToggleTheme,
-            icon: Icon(
-              dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            ),
-          ),
-          IconButton(
-            tooltip: Mn.logout,
-            onPressed: () => db.auth.signOut(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
+    return AppPage(
+      appBar: _appBar(),
       body: IndexedStack(
         index: tab,
         children: [
-          _Dashboard(
-            db,
-            onOpenRequests: () => setState(() {
-              tab = 1;
-              inboxVersion++;
-            }),
-          ),
+          _Dashboard(db, onOpenRequests: openRequests),
           Body([PaymentInbox(db, key: ValueKey(inboxVersion))]),
           _Members(db),
           _AddPuzzle(db),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (n) => setState(() => tab = n),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            label: Mn.dashboard,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.workspace_premium_outlined),
-            label: Mn.requests,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.people_alt_outlined),
-            label: Mn.users,
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.extension_outlined),
-            label: Mn.puzzle,
-          ),
-        ],
+      bottomNav: _bottomNav(),
+    );
+  }
+}
+
+// ───── БЛОК: Тоон үзүүлэлтийн карт ─────
+// Ж: StatCard(Icons.people, 'Хэрэглэгч', 5)
+class StatCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Object? value; // null бол "—" гарна
+  const StatCard(this.icon, this.label, this.value, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final background = colors.surfaceContainerLow;
+    final iconColor = colors.primary;
+    final valueColor = colors.onSurface;
+    final labelColor = colors.onSurface;
+
+    final text = Theme.of(context).textTheme;
+    return Card(
+      color: background,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: iconColor),
+            const SizedBox(height: 8),
+            Text(
+              '${value ?? '—'}',
+              style: text.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: valueColor,
+              ),
+            ),
+            Text(label, style: text.bodySmall?.copyWith(color: labelColor)),
+          ],
+        ),
       ),
     );
   }
 }
 
+// ═════ ХУУДАС 1: Самбар ═════
 class _Dashboard extends StatefulWidget {
   final SupabaseClient db;
   final VoidCallback onOpenRequests;
@@ -105,46 +161,61 @@ class _Dashboard extends StatefulWidget {
 }
 
 class _DashboardState extends TaskState<_Dashboard> {
-  Json? stats;
+  Json? stats; // серверээс ирсэн тоонууд
   @override
   void initState() {
     super.initState();
     load();
   }
 
+  // ───── БЛОК: Тоонуудыг серверээс унших ─────
   Future<void> load() => run(() async {
     final rows = await widget.db.rpc('admin_stats');
     stats = Json.from((rows as List).single as Map);
   });
 
-  Widget tile(IconData icon, String label, Object? value) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: colors.primary),
-            const SizedBox(height: 8),
-            Text(
-              '${value ?? '—'}',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
+  // ───── БЛОК: 4 тоон карт (2 баганаар) ─────
+  // Картын байрыг солих бол StatCard мөрүүдийн дарааллыг соль.
+  Widget _statGrid() => GridView(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      mainAxisExtent: 130, // картын өндөр
+    ),
+    children: [
+      StatCard(Icons.people_alt_outlined, Mn.statUsers, stats?['users']),
+      StatCard(Icons.workspace_premium, Mn.statPremium, stats?['premium']),
+      StatCard(Icons.hourglass_top, Mn.statPending, stats?['pending']),
+      StatCard(
+        Icons.sports_esports_outlined,
+        Mn.statGames,
+        stats?['games_today'],
       ),
+    ],
+  );
+
+  // ───── БЛОК: "Хүсэлтүүд (2)" товч ─────
+  Widget _requestsButton() {
+    final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final buttonColor = colors.primary;
+    final buttonText = colors.onPrimary;
+
+    return MainButton(
+      '${Mn.requests} (${stats!['pending']})',
+      widget.onOpenRequests,
+      icon: Icons.workspace_premium_outlined,
+      color: buttonColor,
+      textColor: buttonText,
     );
   }
 
+  // ───── БЛОК: Хуудсыг угсрах (дээрээс доош дарааллаар) ─────
   @override
   Widget build(BuildContext context) {
-    final s = stats;
     final email = widget.db.auth.currentUser?.email ?? '';
     return RefreshIndicator(
       onRefresh: load,
@@ -153,40 +224,56 @@ class _DashboardState extends TaskState<_Dashboard> {
         Text('${Mn.signedInAs}: $email'),
         gap,
         feedback,
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.5,
-          children: [
-            tile(Icons.people_alt_outlined, Mn.statUsers, s?['users']),
-            tile(Icons.workspace_premium, Mn.statPremium, s?['premium']),
-            tile(Icons.hourglass_top, Mn.statPending, s?['pending']),
-            tile(
-              Icons.sports_esports_outlined,
-              Mn.statGames,
-              s?['games_today'],
-            ),
-          ],
-        ),
+        _statGrid(),
         gap,
-        if ((s?['pending'] ?? 0) > 0)
-          FilledButton.icon(
-            onPressed: widget.onOpenRequests,
-            icon: const Icon(Icons.workspace_premium_outlined),
-            label: Text('${Mn.requests} (${s!['pending']})'),
-          ),
-        TextButton(
-          onPressed: busy ? null : load,
-          child: const Text(Mn.checkStatus),
-        ),
+        if ((stats?['pending'] ?? 0) > 0) _requestsButton(),
+        LinkButton(Mn.checkStatus, busy ? null : load),
       ]),
     );
   }
 }
 
+// ───── БЛОК: Нэг хэрэглэгчийн карт ─────
+class MemberCard extends StatelessWidget {
+  final Json user;
+  const MemberCard(this.user, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final background = colors.surfaceContainerLow;
+    final iconColor = colors.onSurfaceVariant;
+    final nameColor = colors.onSurface;
+    final detailColor = colors.onSurfaceVariant;
+
+    final u = user, isAdmin = user['is_admin'] == true;
+    final details = [
+      u['email'] ?? '',
+      if (isAdmin) Mn.adminRole else '${Mn.rating} ${u['rating']}',
+      if (membershipDate(u['premium_until']) case final until?)
+        '${Mn.premiumShort} · ${billingDate(until.subtract(const Duration(microseconds: 1)))}',
+    ];
+    return Card(
+      color: background,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: Icon(
+          isAdmin ? Icons.admin_panel_settings_outlined : Icons.person_outline,
+          color: iconColor,
+        ),
+        title: Text(u['username'] ?? '', style: TextStyle(color: nameColor)),
+        subtitle: Text(
+          details.join('\n'),
+          style: TextStyle(color: detailColor),
+        ),
+        isThreeLine: true,
+      ),
+    );
+  }
+}
+
+// ═════ ХУУДАС 3: Хэрэглэгчид ═════
 class _Members extends StatefulWidget {
   final SupabaseClient db;
   const _Members(this.db);
@@ -195,14 +282,15 @@ class _Members extends StatefulWidget {
 }
 
 class _MembersState extends TaskState<_Members> {
-  List<Json> users = [];
-  bool more = true;
+  List<Json> users = []; // уншсан хэрэглэгчид
+  bool more = true; // цааш үлдсэн эсэх
   @override
   void initState() {
     super.initState();
     next();
   }
 
+  // ───── БЛОК: Дараагийн 50 хэрэглэгчийг унших ─────
   Future<void> next() => run(() async {
     final data = List<Json>.from(
       await widget.db.rpc(
@@ -219,43 +307,20 @@ class _MembersState extends TaskState<_Members> {
     await next();
   }
 
+  // ───── БЛОК: Хуудсыг угсрах ─────
   @override
   Widget build(BuildContext context) => RefreshIndicator(
     onRefresh: reload,
     child: Body([
       heading(context, Mn.users),
       feedback,
-      for (final u in users)
-        Card(
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            leading: Icon(
-              u['is_admin'] == true
-                  ? Icons.admin_panel_settings_outlined
-                  : Icons.person_outline,
-            ),
-            title: Text(u['username'] ?? ''),
-            subtitle: Text(
-              [
-                u['email'] ?? '',
-                if (u['is_admin'] == true)
-                  Mn.adminRole
-                else
-                  '${Mn.rating} ${u['rating']}',
-                if (membershipDate(u['premium_until']) case final until?)
-                  '${Mn.premiumShort} · ${billingDate(until.subtract(const Duration(microseconds: 1)))}',
-              ].join('\n'),
-            ),
-            isThreeLine: true,
-          ),
-        ),
-      if (more)
-        TextButton(onPressed: busy ? null : next, child: const Text(Mn.older)),
+      for (final u in users) MemberCard(u),
+      if (more) LinkButton(Mn.older, busy ? null : next),
     ]),
   );
 }
 
+// ═════ ХУУДАС 4: Бодлого нэмэх ═════
 class _AddPuzzle extends StatefulWidget {
   final SupabaseClient db;
   const _AddPuzzle(this.db);
@@ -264,6 +329,7 @@ class _AddPuzzle extends StatefulWidget {
 }
 
 class _AddPuzzleState extends TaskState<_AddPuzzle> {
+  // Талбарууд: 0 FEN, 1 нүүдлүүд (UCI), 2 рейтинг, 3 сэдвүүд
   final fields = List.generate(4, (_) => TextEditingController());
   bool saved = false;
 
@@ -275,6 +341,8 @@ class _AddPuzzleState extends TaskState<_AddPuzzle> {
     super.dispose();
   }
 
+  // ───── БЛОК: Шалгаад серверт хадгалах ─────
+  // Нүүдлийн тоо тэгш байх ёстой: өрсөлдөгч, бодогч ээлжилнэ.
   Future<void> add() => run(() async {
     saved = false;
     final fen = fields[0].text.trim(),
@@ -304,22 +372,39 @@ class _AddPuzzleState extends TaskState<_AddPuzzle> {
     }
   });
 
+  // ───── БЛОК: Нэг оруулах талбар ─────
+  Widget _field(int i, String label) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: TextField(
+      controller: fields[i],
+      decoration: InputDecoration(labelText: label),
+    ),
+  );
+
+  // ───── БЛОК: Хуудсыг угсрах (дээрээс доош дарааллаар) ─────
   @override
-  Widget build(BuildContext context) => Body([
-    heading(context, Mn.addPuzzle),
-    const Text(Mn.adminHelp),
-    for (var i = 0; i < 4; i++) ...[
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // ӨНГӨ
+    final buttonColor = colors.primary;
+    final buttonText = colors.onPrimary;
+
+    return Body([
+      heading(context, Mn.addPuzzle),
+      const Text(Mn.adminHelp),
+      _field(0, Mn.fen),
+      _field(1, Mn.sequence),
+      _field(2, Mn.rating),
+      _field(3, Mn.themes),
       gap,
-      TextField(
-        controller: fields[i],
-        decoration: InputDecoration(
-          labelText: [Mn.fen, Mn.sequence, Mn.rating, Mn.themes][i],
-        ),
+      feedback,
+      if (saved) const Text(Mn.saved),
+      MainButton(
+        Mn.addPuzzle,
+        busy ? null : add,
+        color: buttonColor,
+        textColor: buttonText,
       ),
-    ],
-    gap,
-    feedback,
-    if (saved) const Text(Mn.saved),
-    FilledButton(onPressed: busy ? null : add, child: const Text(Mn.addPuzzle)),
-  ]);
+    ]);
+  }
 }

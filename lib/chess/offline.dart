@@ -1,10 +1,14 @@
+// offline.dart — компьютертэй тоглох өргийн логик. Дэлгэц нь ui/offline_game.dart.
 import 'package:flutter/foundation.dart';
 import 'package:chess/chess.dart' as c;
 import 'engine.dart';
 import 'position.dart';
 
+// ───── БЛОК: Компьютерийн нүүдэл сонгох функцийн төрөл ─────
 typedef Computer = Future<String?> Function(Map<String, dynamic>);
 
+// ───── БЛОК: Компьютертэй тоглох өргийн логик ─────
+// Өөрчлөгдөх бүрдээ notifyListeners() дуудаж дэлгэцийг шинэчилнэ.
 class Offline extends ChangeNotifier {
   final Computer computer;
   Offline({Computer? computer})
@@ -16,6 +20,7 @@ class Offline extends ChangeNotifier {
   String? reason, winner;
   bool get myTurn => started && reason == null && pos.game.turn == human;
   bool get canUndo => pos.line.length > (human == c.Color.WHITE ? 0 : 1);
+  // ───── БЛОК: Шинэ өрөг эхлүүлэх ─────
   void start(c.Color side, int difficulty) {
     _generation++;
     pos = Position();
@@ -29,12 +34,14 @@ class Offline extends ChangeNotifier {
     _changed();
   }
 
+  // ───── БЛОК: Хүний нүүдэл ─────
   void move(String raw) {
     if (!myTurn) return;
     pos.play(raw);
     _changed();
   }
 
+  // ───── БЛОК: Нүүдэл бүрийн дараа дууссан эсэхийг шалгах ─────
   void _changed() {
     reason = pos.ending;
     winner = reason == 'mate'
@@ -44,6 +51,8 @@ class Offline extends ChangeNotifier {
     if (reason == null && !myTurn) reply();
   }
 
+  // ───── БЛОК: Компьютерийн хариу нүүдэл ─────
+  // _generation нь буцаасан, шинээр эхэлсэн өрөгт хоцорсон хариу орохоос сэргийлнэ.
   Future<void> reply() async {
     if (thinking || myTurn || reason != null) return;
     final generation = ++_generation;
@@ -68,6 +77,7 @@ class Offline extends ChangeNotifier {
     }
   }
 
+  // ───── БЛОК: Буцаах (хүний ээлж болтол буцаана) ─────
   void undo() {
     if (!canUndo) return;
     _generation++;
@@ -79,6 +89,7 @@ class Offline extends ChangeNotifier {
     _changed();
   }
 
+  // ───── БЛОК: Бууж өгөх ─────
   void resign() {
     if (reason != null) return;
     _generation++;
