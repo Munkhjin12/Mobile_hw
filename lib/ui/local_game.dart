@@ -1,3 +1,8 @@
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║ local_game.dart — нэг төхөөрөмж дээр найзтайгаа тоглох дэлгэц    ║
+// ║                                                                  ║
+// ║ Блокийн байрыг солих бол доорх build доторх мөрүүдийг зөө.       ║
+// ╚══════════════════════════════════════════════════════════════════╝
 import 'package:chess/chess.dart' as c;
 import 'package:flutter/material.dart';
 import '../chess/position.dart';
@@ -5,6 +10,7 @@ import '../mn.dart';
 import 'board.dart';
 import 'common.dart';
 
+// ═════ ДЭЛГЭЦ ═════
 /// Нэг төхөөрөмж дээр хоёр хүн ээлжлэн тоглох горим. Сервер, бүртгэл шаардахгүй.
 class LocalGameScreen extends StatefulWidget {
   const LocalGameScreen({super.key});
@@ -13,15 +19,19 @@ class LocalGameScreen extends StatefulWidget {
 }
 
 class _LocalGameState extends State<LocalGameScreen> {
-  Position pos = Position();
-  bool autoFlip = false, flipped = false;
+  // ───── БЛОК: Төлөв ─────
+  Position pos = Position(); // хөлгийн байрлал
+  bool autoFlip = false, flipped = false; // автоматаар, гараар эргүүлэх
   bool resigned = false;
-  String? resignedSide;
+  String? resignedSide; // бууж өгсөн тал: 'w' эсвэл 'b'
 
+  // ───── БЛОК: Төлвөөс тооцох утгууд ─────
   bool get whiteTurn => pos.game.turn == c.Color.WHITE;
   String? get ending => resigned ? 'resign' : pos.ending;
+  bool get over => ending != null;
   bool get blackView => autoFlip ? !whiteTurn : flipped;
 
+  // ───── БЛОК: Өргийн явцын текст ─────
   String get status {
     final end = ending;
     if (end == null) {
@@ -37,6 +47,7 @@ class _LocalGameState extends State<LocalGameScreen> {
     return '${Mn.draw} · ${Mn.reasons[end]}';
   }
 
+  // ───── БЛОК: Үйлдлүүд (нүүх, буцаах, шинэ өрөг, бууж өгөх) ─────
   void move(String m) => setState(() => pos.play(m));
 
   void undo() => setState(() {
@@ -71,62 +82,69 @@ class _LocalGameState extends State<LocalGameScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final over = ending != null;
-    final top = blackView ? Mn.white : Mn.black;
-    final bottom = blackView ? Mn.black : Mn.white;
-    return Scaffold(
-      appBar: AppBar(title: const Text(Mn.passPlay)),
-      body: Body(flush: true, [
-        inset(
-          PlayerStrip(
-            name: top,
-            detail: Mn.player,
-            white: blackView,
-            active: !over && whiteTurn == blackView,
-          ),
-        ),
-        const SizedBox(height: 10),
-        MoveStrip(pos),
-        Board(pos, black: blackView, onMove: over ? null : move),
-        const SizedBox(height: 10),
-        inset(
-          PlayerStrip(
-            name: bottom,
-            detail: status,
-            white: !blackView,
-            active: !over && whiteTurn != blackView,
-          ),
-        ),
-        inset(
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text(Mn.flipEachTurn),
-            value: autoFlip,
-            onChanged: (v) => setState(() => autoFlip = v),
-          ),
-        ),
-        inset(
-          GameActionBar([
-            GameAction(Icons.flag_outlined, Mn.resign, over ? null : resign),
-            GameAction(
-              Icons.undo,
-              Mn.undo,
-              pos.line.isEmpty && !resigned ? null : undo,
-            ),
-            GameAction(
-              Icons.swap_vert,
-              Mn.flipBoard,
-              autoFlip ? null : () => setState(() => flipped = !flipped),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 8),
-        inset(
-          OutlinedButton(onPressed: restart, child: const Text(Mn.newGame)),
-        ),
-      ]),
+  // ───── БЛОК: Дээд тоглогч ─────
+  Widget _topStrip() => PlayerStrip(
+    name: blackView ? Mn.white : Mn.black,
+    detail: Mn.player,
+    white: blackView,
+    active: !over && whiteTurn == blackView,
+  );
+
+  // ───── БЛОК: Доод тоглогч ба өргийн явц ─────
+  Widget _bottomStrip() => PlayerStrip(
+    name: blackView ? Mn.black : Mn.white,
+    detail: status,
+    white: !blackView,
+    active: !over && whiteTurn != blackView,
+  );
+
+  // ───── БЛОК: Шатрын хөлөг ─────
+  Widget _board() => Board(pos, black: blackView, onMove: over ? null : move);
+
+  // ───── БЛОК: "Ээлж бүрт хөлгийг эргүүлэх" унтраалга ─────
+  Widget _autoFlipSwitch() {
+    // ӨНГӨ
+    final onColor = Theme.of(context).colorScheme.primary;
+
+    return SwitchListTile(
+      activeTrackColor: onColor,
+      contentPadding: EdgeInsets.zero,
+      title: const Text(Mn.flipEachTurn),
+      value: autoFlip,
+      onChanged: (v) => setState(() => autoFlip = v),
     );
   }
+
+  // ───── БЛОК: Доод товчнууд (бууж өгөх, буцаах, эргүүлэх) ─────
+  Widget _actions() => GameActionBar([
+    GameAction(Icons.flag_outlined, Mn.resign, over ? null : resign),
+    GameAction(
+      Icons.undo,
+      Mn.undo,
+      pos.line.isEmpty && !resigned ? null : undo,
+    ),
+    GameAction(
+      Icons.swap_vert,
+      Mn.flipBoard,
+      autoFlip ? null : () => setState(() => flipped = !flipped),
+    ),
+  ]);
+
+  // ───── БЛОК: Дэлгэцийг угсрах (дээрээс доош дарааллаар) ─────
+  @override
+  Widget build(BuildContext context) => AppPage(
+    appBar: AppBar(title: const Text(Mn.passPlay)),
+    body: Body(flush: true, [
+      inset(_topStrip()),
+      const SizedBox(height: 10),
+      MoveStrip(pos),
+      _board(),
+      const SizedBox(height: 10),
+      inset(_bottomStrip()),
+      inset(_autoFlipSwitch()),
+      inset(_actions()),
+      const SizedBox(height: 8),
+      inset(SecondButton(Mn.newGame, restart)),
+    ]),
+  );
 }

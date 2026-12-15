@@ -1,3 +1,9 @@
+// ╔══════════════════════════════════════════════════════════════════╗
+// ║ password_recovery.dart — нууц үг сэргээх                         ║
+// ║                                                                  ║
+// ║ 1. Имэйл оруулж холбоос авна (_requestPage).                     ║
+// ║ 2. Холбоосоор орж шинэ нууц үг хадгална (_newPasswordPage).      ║
+// ╚══════════════════════════════════════════════════════════════════╝
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +14,7 @@ import '../platform/recovery_location_stub.dart'
     if (dart.library.js_interop) '../platform/recovery_location_web.dart';
 import 'common.dart';
 
+// ───── БЛОК: Сэргээх хуудас нээх ─────
 Future<void> openPasswordRecovery() async {
   final uri = kIsWeb
       ? Uri.base.resolve('/recover')
@@ -20,6 +27,7 @@ Future<void> openPasswordRecovery() async {
   if (!opened) throw StateError('recovery_unavailable');
 }
 
+// ═════ ДЭЛГЭЦ ═════
 class PasswordRecovery extends StatefulWidget {
   final SupabaseClient db;
   final Uri uri;
@@ -30,12 +38,14 @@ class PasswordRecovery extends StatefulWidget {
 }
 
 class _RecoveryState extends TaskState<PasswordRecovery> {
+  // ───── БЛОК: Төлөв ─────
   final email = TextEditingController();
   final password = TextEditingController();
   final confirmation = TextEditingController();
-  String? owner;
-  bool sent = false, saved = false;
+  String? owner; // холбоосоор орсон хэрэглэгчийн id
+  bool sent = false, saved = false; // имэйл явсан, нууц үг хадгалсан эсэх
 
+  // ───── БЛОК: Имэйлийн холбоосын кодыг шалгах ─────
   @override
   void initState() {
     super.initState();
@@ -62,6 +72,15 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
     }
   }
 
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    confirmation.dispose();
+    super.dispose();
+  }
+
+  // ───── БЛОК: Сэргээх имэйл илгээх ─────
   Future<void> request() => run(() async {
     final addr = email.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(addr)) {
@@ -80,6 +99,7 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
     sent = true;
   });
 
+  // ───── БЛОК: Шинэ нууц үг хадгалах ─────
   Future<void> save() => run(() async {
     if (owner == null || widget.db.auth.currentUser?.id != owner) {
       owner = null;
@@ -111,89 +131,92 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
     saved = true;
   });
 
-  @override
-  void dispose() {
-    email.dispose();
-    password.dispose();
-    confirmation.dispose();
-    super.dispose();
+  // ═════ ХУУДАС 1: Имэйл оруулах ═════
+  List<Widget> _requestPage() => [
+    if (sent) ...[
+      const Text(Mn.recoverySent),
+      LinkButton(Mn.tryAgain, () => setState(() => sent = false)),
+    ] else ...[
+      const Text(Mn.recoveryInstructions),
+      gap,
+      _emailField(),
+      gap,
+      MainButton(Mn.sendRecovery, busy ? null : request),
+    ],
+  ];
+
+  // ═════ ХУУДАС 2: Шинэ нууц үг ═════
+  List<Widget> _newPasswordPage() => [
+    Text(widget.db.auth.currentUser?.email ?? ''),
+    gap,
+    AutofillGroup(
+      child: Column(
+        children: [
+          _passwordField(password, Mn.newPassword),
+          gap,
+          _passwordField(
+            confirmation,
+            Mn.confirmNewPassword,
+            onSubmitted: (_) => save(),
+          ),
+        ],
+      ),
+    ),
+    gap,
+    MainButton(Mn.savePassword, busy ? null : save),
+  ];
+
+  // ───── БЛОК: Имэйлийн талбар ─────
+  Widget _emailField() => TextField(
+    controller: email,
+    autofocus: true,
+    autocorrect: false,
+    keyboardType: TextInputType.emailAddress,
+    autofillHints: const [AutofillHints.email],
+    decoration: const InputDecoration(labelText: Mn.email),
+    onSubmitted: (_) => request(),
+  );
+
+  // ───── БЛОК: Нууц үгийн талбар ─────
+  Widget _passwordField(
+    TextEditingController controller,
+    String label, {
+    ValueChanged<String>? onSubmitted,
+  }) => TextField(
+    controller: controller,
+    obscureText: true,
+    autocorrect: false,
+    autofillHints: const [AutofillHints.newPassword],
+    decoration: InputDecoration(labelText: label),
+    onSubmitted: onSubmitted,
+  );
+
+  // ───── БЛОК: "Профайл нээх" товч ─────
+  Widget _profileButton() {
+    // ӨНГӨ
+    final textColor = Theme.of(context).colorScheme.primary;
+
+    return LinkButton(
+      Mn.openProfile,
+      busy
+          ? null
+          : () => launchUrl(
+              widget.uri.resolve('/profile'),
+              webOnlyWindowName: '_self',
+            ),
+      color: textColor,
+    );
   }
 
+  // ───── БЛОК: Дэлгэцийг угсрах ─────
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => AppPage(
     appBar: AppBar(title: const Text(Mn.brand)),
     body: Body([
       heading(context, saved ? Mn.passwordUpdated : Mn.recoverPassword),
       feedback,
-      if (!saved && owner == null) ...[
-        if (sent)
-          const Text(Mn.recoverySent)
-        else ...[
-          const Text(Mn.recoveryInstructions),
-          gap,
-          TextField(
-            controller: email,
-            autofocus: true,
-            autocorrect: false,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: const InputDecoration(labelText: Mn.email),
-            onSubmitted: (_) => request(),
-          ),
-          gap,
-          FilledButton(
-            onPressed: busy ? null : request,
-            child: const Text(Mn.sendRecovery),
-          ),
-        ],
-        if (sent)
-          TextButton(
-            onPressed: () => setState(() => sent = false),
-            child: const Text(Mn.tryAgain),
-          ),
-      ],
-      if (!saved && owner != null) ...[
-        Text(widget.db.auth.currentUser?.email ?? ''),
-        gap,
-        AutofillGroup(
-          child: Column(
-            children: [
-              TextField(
-                controller: password,
-                obscureText: true,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(labelText: Mn.newPassword),
-              ),
-              gap,
-              TextField(
-                controller: confirmation,
-                obscureText: true,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  labelText: Mn.confirmNewPassword,
-                ),
-                onSubmitted: (_) => save(),
-              ),
-            ],
-          ),
-        ),
-        gap,
-        FilledButton(
-          onPressed: busy ? null : save,
-          child: const Text(Mn.savePassword),
-        ),
-      ],
-      TextButton(
-        onPressed: busy
-            ? null
-            : () => launchUrl(
-                widget.uri.resolve('/profile'),
-                webOnlyWindowName: '_self',
-              ),
-        child: const Text(Mn.openProfile),
-      ),
+      if (!saved) ...(owner == null ? _requestPage() : _newPasswordPage()),
+      _profileButton(),
     ]),
   );
 }

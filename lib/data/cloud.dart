@@ -1,9 +1,12 @@
+// cloud.dart — Supabase холболт ба алдааны тайлбар.
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../mn.dart';
 
 typedef Json = Map<String, dynamic>;
+// ───── БЛОК: Supabase-тэй холбогдох ─────
+// Хаяг, нийтийн түлхүүрийг config/cloud.json файлаас уншина.
 Future<SupabaseClient?> connectCloud({bool detectSessionInUri = true}) async {
   const overrideUrl = String.fromEnvironment('SUPABASE_URL');
   const overrideKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -27,6 +30,7 @@ Future<SupabaseClient?> connectCloud({bool detectSessionInUri = true}) async {
   return Supabase.instance.client;
 }
 
+// ───── БЛОК: Нууц үг сэргээх үеийн алдааны текст ─────
 String recoveryRequestError(AuthException e) {
   final status = int.tryParse(e.statusCode ?? '');
   if (status == 429 ||
@@ -47,6 +51,7 @@ String recoveryRequestError(AuthException e) {
       : '${Mn.recoveryRequestFailed} (HTTP $status)';
 }
 
+// ───── БЛОК: Бусад алдааг монгол текст болгох ─────
 String message(Object e) {
   if (e is AuthException) {
     return switch (e.code) {
@@ -85,7 +90,11 @@ String message(Object e) {
   return Mn.error;
 }
 
+// ───── БЛОК: Туслах функцууд ─────
+/// Серверийн жагсаалтыг текстийн жагсаалт болгоно.
 List<String> strings(dynamic value) => List<String>.from(value as List);
+
+/// Өдрийн эрхээс нэгийг ашиглана. [kind]: 'puzzle' эсвэл 'analysis'.
 Future<Json> quota(SupabaseClient db, String kind) async {
   final rows = await db.rpc('consume_quota', params: {'kind': kind});
   return Json.from(rows.single as Map);

@@ -1,16 +1,25 @@
+// position.dart — хөлгийн байрлал ба нүүдлийн түүх.
 import 'package:chess/chess.dart' as c;
 
+// ───── БЛОК: Туслах функцууд ─────
+/// Нүүдлийг "e2e4", дэвшвэл "e7e8q" хэлбэрт оруулна.
 String uci(c.Move m) =>
     m.fromAlgebraic + m.toAlgebraic + (m.promotion?.name ?? '');
+
+/// Цагаан бол 'w', хар бол 'b'.
 String colorCode(c.Color side) => side == c.Color.WHITE ? 'w' : 'b';
 
+// ───── БЛОК: Хөлгийн байрлал ─────
+// Дүрэм шалгах ажлыг chess багц хийнэ, энд нүүдлийн түүхийг хадгална.
 class Position {
   final c.Chess game;
-  final List<String> line = [];
-  final List<String> notation = [];
+  final List<String> line = []; // нүүдлүүд UCI-аар: e2e4
+  final List<String> notation = []; // нүүдлүүд SAN-аар: Nf3
+  // ───── БЛОК: Шинэ байрлал үүсгэх ─────
   Position([String fen = c.Chess.DEFAULT_POSITION]) : game = c.Chess() {
     if (!game.load(fen)) throw const FormatException('fen');
   }
+  // ───── БЛОК: Нүүдлүүдийг дараалан тоглуулж байрлал гаргах ─────
   factory Position.replay(
     Iterable<String> moves, [
     String fen = c.Chess.DEFAULT_POSITION,
@@ -21,6 +30,7 @@ class Position {
     }
     return pos;
   }
+  // ───── БЛОК: Нүүх (дүрмийн бус бол алдаа шиднэ) ─────
   void play(String input) {
     final move = game.generate_moves().firstWhere(
       (m) => uci(m) == input,
@@ -31,6 +41,7 @@ class Position {
     line.add(input);
   }
 
+  // ───── БЛОК: Сүүлийн нүүдлийг буцаах ─────
   void undo() {
     if (line.isEmpty) return;
     game.undo_move();
@@ -38,6 +49,7 @@ class Position {
     line.removeLast();
   }
 
+  // ───── БЛОК: Өрөг дууссан шалтгаан (дуусаагүй бол null) ─────
   String? get ending {
     if (game.in_checkmate) return 'mate';
     if (game.in_stalemate) return 'stalemate';
