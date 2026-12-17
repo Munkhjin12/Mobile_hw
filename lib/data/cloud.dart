@@ -25,6 +25,11 @@ Future<SupabaseClient?> connectCloud({bool detectSessionInUri = true}) async {
     publishableKey: key,
     authOptions: FlutterAuthClientOptions(
       detectSessionInUri: detectSessionInUri,
+      // /recover хуудас: pkce холбоос зөвхөн хүсэлт гаргасан хөтөч дээрээ
+      // нээгддэг. Имэйлийн апп өөр хөтөч нээдэг тул implicit хэрэглэнэ.
+      authFlowType: detectSessionInUri
+          ? AuthFlowType.pkce
+          : AuthFlowType.implicit,
     ),
   );
   return Supabase.instance.client;

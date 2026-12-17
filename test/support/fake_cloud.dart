@@ -213,6 +213,7 @@ class FakeCloud {
     final body = r.body.isEmpty ? null : jsonDecode(r.body);
     final args = body is Map ? Json.from(body) : <String, dynamic>{};
     if (path == '/auth/v1/token') return json(session);
+    if (path == '/auth/v1/user') return json(session['user'] as Json);
     if (path.startsWith('/auth/v1/')) return json({});
     if (path.startsWith('/rest/v1/rpc/')) {
       final name = path.split('/').last;

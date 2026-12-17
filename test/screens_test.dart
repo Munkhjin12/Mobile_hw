@@ -438,6 +438,42 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('A recovery link works in a browser that did not request it', (
+    t,
+  ) async {
+    final cloud = FakeCloud(); // шинэ хөтөч: хадгалсан юу ч байхгүй
+    final s = cloud.session;
+    Future<void> open(String link) async {
+      await t.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: PasswordRecovery(cloud.db, Uri.parse(link)),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    const page = 'http://fake.test/recover';
+    final tokens =
+        'access_token=${s['access_token']}&expires_in=3600'
+        '&refresh_token=refresh&token_type=bearer';
+    for (final bad in [
+      '$page?code=old-link',
+      '$page#error=access_denied&error_code=otp_expired&error_description=x',
+      '$page#$tokens&type=signup',
+    ]) {
+      await open(bad);
+      expect(find.text(Mn.recoveryInvalid), findsOneWidget);
+      expect(find.text(Mn.sendRecovery), findsOneWidget);
+      expect(cloud.db.auth.currentUser, isNull);
+    }
+    await open(page);
+    expect(find.text(Mn.recoveryInvalid), findsNothing);
+    await open('$page#$tokens&type=recovery');
+    expect(find.text(Mn.savePassword), findsOneWidget);
+    expect(find.text('saruul@example.test'), findsOneWidget);
+  });
+
   testWidgets('Admin form refuses an account without the admin role', (
     t,
   ) async {

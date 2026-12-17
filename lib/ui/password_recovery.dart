@@ -46,31 +46,29 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
   String? owner; // холбоосоор орсон хэрэглэгчийн id
   bool sent = false, saved = false; // имэйл явсан, нууц үг хадгалсан эсэх
 
-  // ───── БЛОК: Имэйлийн холбоосын кодыг шалгах ─────
+  // ───── БЛОК: Имэйлийн холбоосыг шалгах ─────
+  // Зөв холбоос: /recover#access_token=…&type=recovery. Аль ч хөтөч дээр
+  // нээгдэнэ. Хугацаа дууссан эсвэл ашигласан холбоос #error=…-тэй ирнэ.
   @override
   void initState() {
     super.initState();
     final uri = widget.uri;
-    final code = uri.queryParameters['code'];
-    if (code != null || uri.hasQuery || uri.fragment.contains('error')) {
-      clearRecoveryLocation();
-      run(() async {
-        try {
-          if (code == null || code.isEmpty) {
-            error = Mn.recoveryInvalid;
-            return;
-          }
-          final result = await widget.db.auth.exchangeCodeForSession(code);
-          if (result.redirectType != AuthChangeEvent.passwordRecovery.name) {
-            error = Mn.recoveryInvalid;
-            return;
-          }
-          owner = result.session.user.id;
-        } on AuthException {
+    if (!uri.hasQuery && !uri.fragment.contains('=')) return;
+    clearRecoveryLocation(); // нууц мэдээллийг хаягийн мөрөөс арилгана
+    run(() async {
+      try {
+        if (Uri.splitQueryString(uri.fragment)['type'] != 'recovery') {
           error = Mn.recoveryInvalid;
+          return;
         }
-      });
-    }
+        final result = await widget.db.auth.getSessionFromUrl(uri);
+        owner = result.session.user.id;
+      } on AuthRetryableFetchException {
+        rethrow; // сүлжээний алдаа
+      } on AuthException {
+        error = Mn.recoveryInvalid;
+      }
+    });
   }
 
   @override
