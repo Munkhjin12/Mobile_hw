@@ -2,5 +2,7 @@
 import 'dart:ui_web' as ui_web;
 
 void clearRecoveryLocation() {
-  const ui_web.BrowserPlatformLocation().replaceState(null, '', '/recover');
+  const location = ui_web.BrowserPlatformLocation();
+  // Flutter хөтчийн түүхэнд өөрийн төлвөө хадгалдаг тул түүнийг хэвээр үлдээнэ.
+  location.replaceState(location.state, '', '/recover');
 }
