@@ -438,6 +438,107 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('An online move shows at once and a refused one goes back', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 1200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final cloud = FakeCloud();
+    cloud.live = {
+      ...fakeGame(1),
+      'finished_at': null,
+      'reason': null,
+      'winner': null,
+      'rating_delta': null,
+      'ply': 0,
+      'turn': 'w',
+      'white_ms': 300000,
+      'black_ms': 300000,
+      'turn_started_at': DateTime.now().toUtc().toIso8601String(),
+      'draw_from': null,
+    };
+    await cloud.signIn();
+    // functions.invoke биеийг тусдаа isolate-д кодолдог тул бодит хугацаа өгнө.
+    Future<void> settle() async {
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 30)),
+        );
+        await t.pump(const Duration(milliseconds: 20));
+      }
+    }
+
+    await t.pumpWidget(MaterialApp(home: OnlineGame(cloud.db, 'g1')));
+    await settle();
+    Board board() => t.widget<Board>(find.byType(Board));
+    List<String> line() => board().pos.line;
+
+    cloud.answer = Completer();
+    board().onMove!('e2e4');
+    await t.pump();
+    expect(line(), ['e2e4']); // сервер хариулаагүй ч нүүчихсэн
+    expect(board().onMove, isNull);
+    await settle();
+    expect(cloud.calls, contains('play-move e2e4'));
+    await t.pump(const Duration(seconds: 6)); // хуучин байрлал ирлээ
+    await t.pump();
+    expect(line(), ['e2e4']);
+    board().onPremove!('d2d4');
+    cloud.answer!.complete(true);
+    await settle();
+    expect(line(), ['e2e4']);
+
+    // Өрсөлдөгч нүүхэд урьдчилсан нүүдэл шууд тавигдана, сервер татгалзвал буцна.
+    cloud.answer = Completer();
+    cloud.liveLine = ['e2e4', 'e7e5'];
+    cloud.live = {...cloud.live!, 'ply': 2, 'turn': 'w'};
+    await t.pump(const Duration(seconds: 5));
+    await settle();
+    expect(line(), ['e2e4', 'e7e5', 'd2d4']);
+    cloud.answer!.complete(false);
+    await settle();
+    expect(line(), ['e2e4', 'e7e5']);
+    expect(board().onMove, isNotNull);
+    expect(find.byType(ErrorText), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('A puzzle move shows before the server has checked it', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 1200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final cloud = FakeCloud();
+    await cloud.signIn();
+    await t.pumpWidget(MaterialApp(home: PuzzleScreen(cloud.db)));
+    await t.pumpAndSettle();
+    Board board() => t.widget<Board>(find.byType(Board));
+    Future<void> play(String move, Finder after) async {
+      cloud.hold = Completer();
+      board().onMove!(move);
+      await t.pump();
+      expect(board().pos.line.last, move);
+      expect(find.text(Mn.checkingMove), findsOneWidget);
+      expect(find.text(Mn.correctMove), findsNothing);
+      cloud.hold!.complete();
+      await t.pumpAndSettle();
+      expect(after, findsOneWidget);
+    }
+
+    await play('b1b2', find.text(Mn.failed));
+    expect(board().pos.line, ['a2a8']);
+    await _tap(t, find.text(Mn.retry));
+    cloud.offline = true; // сүлжээ тасарвал нүүдэл буцна
+    await play('b1a1', find.byType(ErrorText));
+    expect(board().pos.line, ['a2a8']);
+    cloud.offline = false;
+    await _tap(t, find.text(Mn.retry));
+    await play('b1a1', find.text(Mn.solved));
+  });
+
   testWidgets('A recovery link works in a browser that did not request it', (
     t,
   ) async {

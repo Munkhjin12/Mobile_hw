@@ -21,6 +21,9 @@ class FakeCloud {
   String? paymentStatus;
   List<Json> invites = []; // надад ирсэн урилга
   Json challenge = {'status': 'waiting'}; // илгээсэн урилгын төлөв
+  Json? live; // явж буй онлайн өрөг
+  List<String> liveLine = []; // түүний нүүдлүүд
+  Completer<bool>? answer; // нүүдлийн хариу: true бол хадгална
   int? lastMinutes; // урилгад илгээсэн хугацаа
   final calls = <String>[]; // дуудсан RPC, функцийн нэрс
 
@@ -154,6 +157,12 @@ class FakeCloud {
             if (f['player_code'] != args['code']) f,
         ];
         return null;
+      case 'game_snapshot':
+        return {
+          'game': live,
+          'line': liveLine,
+          'now': DateTime.now().toUtc().toIso8601String(),
+        };
       case 'challenge_inbox':
         return invites;
       case 'challenge_state':
@@ -219,6 +228,17 @@ class FakeCloud {
       final name = path.split('/').last;
       calls.add(name);
       return json(_rpc(name, args));
+    }
+    if (path == '/functions/v1/play-move') {
+      calls.add('play-move ${args['uci']}');
+      if (!await answer!.future) return json({'error': 'invalid_move'}, 422);
+      liveLine = [...liveLine, args['uci']];
+      live = {
+        ...live!,
+        'ply': liveLine.length,
+        'turn': liveLine.length.isEven ? 'w' : 'b',
+      };
+      return json({'ok': true});
     }
     if (path == '/functions/v1/add-puzzle') {
       calls.add('add-puzzle ${jsonEncode(args)}');

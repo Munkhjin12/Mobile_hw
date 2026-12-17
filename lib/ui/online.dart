@@ -288,6 +288,7 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
   Duration offset = Duration.zero; // серверийн цагийн зөрүү
   int sequence = 0; // хоцорч ирсэн хариуг ялгах дугаар
   bool syncError = false, flipped = false;
+  bool sending = false; // нүүдлийг сервер баталгаажуулж байна
   bool? wasDone;
   String? premove; // урьдчилж тавьсан нүүдэл
   DateTime? lastClaim;
@@ -361,17 +362,20 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
       if (!mounted || seq != sequence) return;
       final g = Json.from(s['game']);
       final line = strings(s['line']);
-      final board = pos == null || g['ply'] != game?['ply']
-          ? Position.replay(line)
-          : pos!;
       final middle = before.add(DateTime.now().difference(before) ~/ 2);
       final finished = g['finished_at'] != null;
+      // Миний нүүдэл хадгалагдахаас өмнөх хуучин байрлалыг үл тооно.
+      if (sending && !finished && g['ply'] < game!['ply']) return;
+      final board = pos?.follow(line) ?? Position.replay(line);
       final announce = wasDone == false && finished;
       wasDone = finished;
       final uid = widget.db.auth.currentUser?.id;
       final side = g['white_id'] == uid ? 'w' : 'b';
       String? queued;
-      if (premove != null && (finished || g['turn'] == side)) {
+      if (premove != null &&
+          !sending &&
+          !busy &&
+          (finished || g['turn'] == side)) {
         // Ээлж ирлээ: хадгалсан premove хууль ёсны бол шууд илгээнэ, үгүй бол цуцална.
         final m = premove!;
         if (!finished && board.game.generate_moves().any((x) => uci(x) == m)) {
@@ -417,17 +421,41 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
   });
 
   // ───── БЛОК: Нүүдлийг серверт илгээх ─────
-  // play-move функц нүүдлийг шалгаад өгөгдлийн санд хадгална.
-  Future<void> move(String raw) => run(() async {
+  // Дүрсийг шууд нүүлгээд, шалгалтыг ард нь play-move функцээр хийлгэнэ.
+  // Сервер татгалзвал refresh() зөв байрлалыг буцааж тавина.
+  Future<void> move(String raw) async {
+    final g = game, p = pos;
+    if (g == null || p == null || sending || busy || done || !myTurn) return;
+    final left = remainingMs(g, side, now);
+    setState(() {
+      sending = true;
+      error = null;
+      p.play(raw);
+      game = {
+        ...g,
+        'ply': g['ply'] + 1,
+        'turn': side == 'w' ? 'b' : 'w',
+        side == 'w' ? 'white_ms' : 'black_ms': left,
+        'turn_started_at': now.toUtc().toIso8601String(),
+      };
+    });
+    String? problem;
     try {
       await widget.db.functions.invoke(
         'play-move',
-        body: {'gid': widget.id, 'uci': raw, 'ply': game!['ply']},
+        queryParameters: moveRegion,
+        body: {'gid': widget.id, 'uci': raw, 'ply': g['ply']},
       );
-    } finally {
-      await refresh();
+    } catch (e) {
+      problem = message(e);
     }
-  });
+    if (!mounted) return;
+    setState(() {
+      sending = false;
+      error = problem;
+    });
+    await refresh();
+  }
 
   // ───── БЛОК: Дүнгийн цонх гаргах ─────
   void announceResult(Json g) {
@@ -476,7 +504,7 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
   Widget _board(Position p) => Board(
     p,
     black: (side == 'b') != flipped,
-    onMove: !done && myTurn && !busy ? move : null,
+    onMove: !done && myTurn && !busy && !sending ? move : null,
     premoveSide: side,
     premove: premove,
     onPremove: !done && !myTurn ? (m) => setState(() => premove = m) : null,

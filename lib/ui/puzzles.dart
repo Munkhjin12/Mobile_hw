@@ -265,6 +265,7 @@ class _PuzzleState extends TaskState<PuzzleScreen> {
   bool limited = false; // өдрийн эрх дууссан эсэх
   Json? state; // серверээс ирсэн бодлогын мэдээлэл
   Position? pos; // хөлгийн байрлал
+  bool checking = false; // нүүдлийг сервер шалгаж байна
   bool black = false; // хараар бодож байгаа эсэх
 
   bool get active => state?['status'] == 'active';
@@ -320,17 +321,28 @@ class _PuzzleState extends TaskState<PuzzleScreen> {
   Future<void> reload({bool hint = false}) => run(() => _read(hint: hint));
 
   // ───── БЛОК: Нүүдэл илгээх (null бол нэг нүүдэл буцаана) ─────
+  // Дүрсийг шууд нүүлгээд, зөв эсэхийг сервер шалгана.
   Future<void> turn(String? move) => run(() async {
-    apply(
-      await widget.db.rpc(
-        'puzzle_turn',
-        params: {
-          'attempt': ticket,
-          'expected_revision': state!['revision'],
-          'move_uci': move,
-        },
-      ),
-    );
+    final p = pos!;
+    if (move != null) setState(() => p.play(move));
+    checking = move != null;
+    try {
+      apply(
+        await widget.db.rpc(
+          'puzzle_turn',
+          params: {
+            'attempt': ticket,
+            'expected_revision': state!['revision'],
+            'move_uci': move,
+          },
+        ),
+      );
+    } catch (_) {
+      if (move != null) p.undo(); // хадгалагдаагүй нүүдлийг буцаана
+      rethrow;
+    } finally {
+      checking = false;
+    }
   });
 
   // ───── БЛОК: Даалгавар, үр дүнгийн мөр ─────
@@ -340,6 +352,11 @@ class _PuzzleState extends TaskState<PuzzleScreen> {
     final (icon, text, color) = switch (status) {
       'solved' => (Icons.check_circle, Mn.solved, colors.primary),
       'failed' => (Icons.cancel_outlined, Mn.failed, colors.error),
+      _ when checking => (
+        Icons.hourglass_empty,
+        Mn.checkingMove,
+        colors.onSurfaceVariant,
+      ),
       _ when p.line.length > 1 => (Icons.check, Mn.correctMove, colors.primary),
       _ => (
         Icons.circle,
