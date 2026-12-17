@@ -227,4 +227,55 @@ void main() {
     skip: skip,
     timeout: timeout,
   );
+
+  test(
+    'Friends agree on a time, play unrated and keep their ratings',
+    () async {
+      Future<String> code(LocalUser u) async => (await u.db
+          .from('profiles')
+          .select('player_code')
+          .single())['player_code'];
+      final ca = await code(a), cb = await code(b);
+      final known = await a.db.rpc<List<dynamic>>('friend_list');
+      if (known.isEmpty) {
+        await a.db.rpc('friend_request', params: {'code': cb});
+        await b.db.rpc('friend_respond', params: {'code': ca, 'accept': true});
+      }
+      Future<dynamic> invite(LocalUser from, String to, int minutes) => from.db
+          .rpc('friend_challenge', params: {'code': to, 'minutes': minutes});
+
+      expect(await invite(a, cb, 15), isNull);
+      final inbox = await b.db.rpc<List<dynamic>>('challenge_inbox');
+      expect(inbox.single['minutes'], 15);
+      // Давхар дарсан ч нэг л өрөг эхэлнэ.
+      final started = await Future.wait([
+        for (var i = 0; i < 2; i++)
+          b.db.rpc('challenge_accept', params: {'code': ca, 'minutes': 15}),
+      ]);
+      expect(started.toSet(), hasLength(1));
+      final gid = started.first as String;
+      final state = await a.db.rpc('challenge_state', params: {'code': cb});
+      expect(state, {'status': 'game', 'game': gid});
+      await expectLater(invite(a, cb, 5), fails(Mn.inGame));
+
+      final g = await a.db.from('games').select().eq('id', gid).single();
+      expect(g['control'], 900);
+      final white = g['white_id'] == a.id ? a : b;
+      await white.db.functions.invoke(
+        'play-move',
+        body: {'gid': gid, 'uci': 'e2e4', 'ply': 0},
+      );
+      await b.db.rpc('game_action', params: {'gid': gid, 'action': 'resign'});
+      final end = await a.db.from('games').select().eq('id', gid).single();
+      expect(end['ply'], 1);
+      expect(end['reason'], 'resign');
+      expect(end['rating_delta'], isNull);
+      for (final u in [a, b]) {
+        final me = await u.db.from('profiles').select('rating').single();
+        expect(me['rating'], 1200);
+      }
+    },
+    skip: skip,
+    timeout: timeout,
+  );
 }

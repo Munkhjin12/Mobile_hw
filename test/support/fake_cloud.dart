@@ -19,6 +19,9 @@ class FakeCloud {
   List<Json> games = [];
   List<Json> players = [];
   String? paymentStatus;
+  List<Json> invites = []; // надад ирсэн урилга
+  Json challenge = {'status': 'waiting'}; // илгээсэн урилгын төлөв
+  int? lastMinutes; // урилгад илгээсэн хугацаа
   final calls = <String>[]; // дуудсан RPC, функцийн нэрс
 
   static const me = '00000000-0000-4000-a000-000000000001';
@@ -151,6 +154,16 @@ class FakeCloud {
             if (f['player_code'] != args['code']) f,
         ];
         return null;
+      case 'challenge_inbox':
+        return invites;
+      case 'challenge_state':
+        return challenge;
+      case 'challenge_close':
+        invites = [];
+        return null;
+      case 'friend_challenge':
+        lastMinutes = args['minutes'];
+        return null;
       case 'admin_stats':
         return [
           {
@@ -200,6 +213,7 @@ class FakeCloud {
     final body = r.body.isEmpty ? null : jsonDecode(r.body);
     final args = body is Map ? Json.from(body) : <String, dynamic>{};
     if (path == '/auth/v1/token') return json(session);
+    if (path == '/auth/v1/user') return json(session['user'] as Json);
     if (path.startsWith('/auth/v1/')) return json({});
     if (path.startsWith('/rest/v1/rpc/')) {
       final name = path.split('/').last;

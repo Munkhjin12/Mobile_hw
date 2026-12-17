@@ -25,6 +25,11 @@ Future<SupabaseClient?> connectCloud({bool detectSessionInUri = true}) async {
     publishableKey: key,
     authOptions: FlutterAuthClientOptions(
       detectSessionInUri: detectSessionInUri,
+      // /recover хуудас: pkce холбоос зөвхөн хүсэлт гаргасан хөтөч дээрээ
+      // нээгддэг. Имэйлийн апп өөр хөтөч нээдэг тул implicit хэрэглэнэ.
+      authFlowType: detectSessionInUri
+          ? AuthFlowType.pkce
+          : AuthFlowType.implicit,
     ),
   );
   return Supabase.instance.client;
@@ -102,6 +107,14 @@ String message(Object e) {
         return Mn.requestMissing;
       case 'request_limit':
         return Mn.requestLimit;
+      case 'not_friends':
+        return Mn.notFriends;
+      case 'in_game':
+        return Mn.inGame;
+      case 'friend_in_game':
+        return Mn.friendInGame;
+      case 'challenge_missing':
+        return Mn.inviteMissing;
       case 'reference_used':
         return Mn.paymentUsed;
       case 'self_review':

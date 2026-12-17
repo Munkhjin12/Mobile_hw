@@ -209,6 +209,8 @@ void main() {
         await _tap(t, find.text('Номин-Эрдэнэ'));
         expect(find.textContaining('ABCD 2345'), findsOneWidget);
         await check(t, 'friend_profile');
+        await _tap(t, find.text(Mn.playFriendOnline));
+        await check(t, 'challenge');
       });
 
       testWidgets('Empty, premium, loading and error · $name', (t) async {
@@ -360,6 +362,116 @@ void main() {
     expect(find.text(Mn.pendingRequest), findsWidgets);
     await _tap(t, find.text(Mn.cancelRequest).first);
     expect(find.text(Mn.sendRequest), findsOneWidget);
+  });
+
+  testWidgets('Invite a friend with a chosen time and handle every answer', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 1200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final cloud = FakeCloud()
+      ..friends = [fakePlayer('Номин', 'ABCD2345', 'friend')];
+    await cloud.signIn();
+    await t.pumpWidget(ShatarPlus(db: cloud.db));
+    await t.pumpAndSettle();
+    // Хүлээх дэлгэцийн зураас зогсолтгүй хөдөлдөг тул pumpAndSettle хэрэглэхгүй.
+    Future<void> wait([int seconds = 1]) async {
+      await t.pump(Duration(seconds: seconds));
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await _tap(
+      t,
+      find.descendant(
+        of: find.byKey(const ValueKey(AppTab.home)),
+        matching: find.text(Mn.friends),
+      ),
+    );
+    await _tap(t, find.text(Mn.playFriendOnline));
+    await _tap(t, find.text(Mn.minuteCount(15)));
+    await t.tap(find.text(Mn.invite));
+    await wait();
+    expect(cloud.lastMinutes, 15);
+    expect(find.text(Mn.inviteWaiting), findsOneWidget);
+
+    cloud.challenge = {'status': 'counter', 'minutes': 5};
+    await wait(3);
+    expect(find.textContaining(Mn.counterOffer), findsOneWidget);
+    cloud.challenge = {'status': 'gone'};
+    await wait(3);
+    expect(find.text(Mn.inviteClosed), findsOneWidget);
+
+    // Дэлгэцээс гарвал урилга цуцлагдана.
+    cloud.challenge = {'status': 'waiting'};
+    await t.tap(find.text(Mn.invite));
+    await wait();
+    final before = cloud.calls.where((c) => c == 'challenge_close').length;
+    await t.tap(find.byType(BackButton));
+    await wait();
+    expect(cloud.calls.where((c) => c == 'challenge_close').length, before + 1);
+
+    // Ирсэн урилга бусад дэлгэцийн дээр гарна.
+    cloud.invites = [
+      {...fakePlayer('Номин', 'ABCD2345'), 'minutes': 3},
+    ];
+    await wait(5);
+    expect(find.text(Mn.invited('Номин', 3)), findsOneWidget);
+    await t.tap(find.text(Mn.otherTime));
+    await wait();
+    expect(
+      t
+          .widget<ChoiceChip>(
+            find.widgetWithText(ChoiceChip, Mn.minuteCount(3)),
+          )
+          .selected,
+      isTrue,
+    );
+    expect(find.text(Mn.invited('Номин', 3)), findsNothing);
+    await t.tap(find.byType(BackButton));
+    await wait();
+    await wait(5);
+    await t.tap(find.text(Mn.decline));
+    await wait();
+    expect(find.text(Mn.invited('Номин', 3)), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('A recovery link works in a browser that did not request it', (
+    t,
+  ) async {
+    final cloud = FakeCloud(); // шинэ хөтөч: хадгалсан юу ч байхгүй
+    final s = cloud.session;
+    Future<void> open(String link) async {
+      await t.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: PasswordRecovery(cloud.db, Uri.parse(link)),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    const page = 'http://fake.test/recover';
+    final tokens =
+        'access_token=${s['access_token']}&expires_in=3600'
+        '&refresh_token=refresh&token_type=bearer';
+    for (final bad in [
+      '$page?code=old-link',
+      '$page#error=access_denied&error_code=otp_expired&error_description=x',
+      '$page#$tokens&type=signup',
+    ]) {
+      await open(bad);
+      expect(find.text(Mn.recoveryInvalid), findsOneWidget);
+      expect(find.text(Mn.sendRecovery), findsOneWidget);
+      expect(cloud.db.auth.currentUser, isNull);
+    }
+    await open(page);
+    expect(find.text(Mn.recoveryInvalid), findsNothing);
+    await open('$page#$tokens&type=recovery');
+    expect(find.text(Mn.savePassword), findsOneWidget);
+    expect(find.text('saruul@example.test'), findsOneWidget);
   });
 
   testWidgets('Admin form refuses an account without the admin role', (

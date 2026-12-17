@@ -445,7 +445,7 @@ class _OnlineState extends TaskState<OnlineGame> with WidgetsBindingObserver {
             : Mn.lost,
         reason: Mn.reasons[g['reason']] ?? '',
         delta: delta == null ? null : (side == 'w' ? delta : -delta),
-        rated: true,
+        rated: g['rated'] != false, // найзын өрөг рейтинггүй
         primary: Mn.analyze,
         secondary: Mn.close,
       );

@@ -116,9 +116,9 @@ abstract final class Mn {
   static const recoveryRequestFailed =
       'Сервер сэргээх хүсэлтийг гүйцэтгэж чадсангүй. Дахин оролдоно уу.';
   static const recoverySent =
-      'Хэрэв энэ хаяг бүртгэлтэй бол сэргээх холбоос очно. Ирсэн захиа болон спам хавтсаа шалгаад, хамгийн сүүлийн холбоосыг хүсэлт гаргасан хөтөч дээрээ нээнэ үү.';
+      'Хэрэв энэ хаяг бүртгэлтэй бол сэргээх холбоос очно. Ирсэн захиа болон спам хавтсаа шалгаад, хамгийн сүүлийн холбоосыг нээнэ үү.';
   static const recoveryInvalid =
-      'Холбоосын хугацаа дууссан эсвэл өөр хөтөч дээр нээгдсэн байна. Эндээс шинэ холбоос аваарай.';
+      'Холбоосын хугацаа дууссан эсвэл аль хэдийн ашиглагдсан байна. Эндээс шинэ холбоос аваарай.';
   static const newPassword = 'Шинэ нууц үг';
   static const confirmNewPassword = 'Шинэ нууц үгээ давтах';
   static const newPasswordRule = 'Шинэ нууц үг 6-аас доошгүй тэмдэгттэй байна.';
@@ -446,6 +446,27 @@ abstract final class Mn {
   static const friendCount = 'найз';
   static const requestCount = 'шинэ хүсэлт';
   static const loginForFriends = 'Найз нэмэхийн тулд нэвтэрнэ үү.';
+
+  // ───── Найзтайгаа онлайнаар тоглох ─────
+  static const playFriendOnline = 'Онлайнаар тоглох';
+  static const timeEach = 'Тоглох минут';
+  static String minuteCount(int n) => '$n минут';
+  static const friendGameUnrated =
+      'Тоглогч бүр ийм хугацаатай. Найзын өрөг рейтингэд нөлөөлөхгүй.';
+  static const invite = 'Урих';
+  static const inviteWaiting =
+      'Найзынхаа хариуг хүлээж байна. Энэ дэлгэцээс гарвал урилга цуцлагдана.';
+  static const cancelInvite = 'Урилгаа цуцлах';
+  static const inviteClosed = 'Найз тань урилгыг хүлээж авсангүй.';
+  static const counterOffer = 'Найз тань өөр хугацаа санал болголоо:';
+  static const otherTime = 'Өөр хугацаа';
+  static String invited(String name, int n) =>
+      '$name таныг $n минутын онлайн өрөгт урьж байна.';
+  static const notFriends = 'Зөвхөн найзаа өрөгт урина.';
+  static const inGame =
+      'Танд дуусаагүй онлайн өрөг байна. «Онлайн тоглох» хэсгээс үргэлжлүүлнэ үү.';
+  static const friendInGame = 'Найз тань одоо өөр өрөг тоглож байна.';
+  static const inviteMissing = 'Урилга цуцлагдсан эсвэл өөрчлөгдсөн байна.';
 
   // ───── Профайл ─────
   static const progress = 'Ахиц';
