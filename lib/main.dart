@@ -13,6 +13,7 @@ import 'ui/app_menu.dart';
 import 'ui/app_scope.dart';
 import 'ui/password_recovery.dart';
 import 'ui/common.dart';
+import 'ui/friend_match.dart';
 import 'ui/home_blocks.dart';
 
 // ───── БЛОК: Апп асах цэг ─────
@@ -169,6 +170,10 @@ class _AppState extends State<ShatarPlus> {
     }
     if (admin && uid != null && db != null) {
       return AdminConsole(db);
+    }
+    // Нэвтэрсэн тоглогчид найзын урилгыг аль ч дэлгэц дээр харуулна.
+    if (uid != null && db != null) {
+      return InviteWatcher(db: db, child: _playerApp());
     }
     return _playerApp();
   }

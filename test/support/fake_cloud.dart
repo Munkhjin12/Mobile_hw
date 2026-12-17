@@ -19,6 +19,9 @@ class FakeCloud {
   List<Json> games = [];
   List<Json> players = [];
   String? paymentStatus;
+  List<Json> invites = []; // надад ирсэн урилга
+  Json challenge = {'status': 'waiting'}; // илгээсэн урилгын төлөв
+  int? lastMinutes; // урилгад илгээсэн хугацаа
   final calls = <String>[]; // дуудсан RPC, функцийн нэрс
 
   static const me = '00000000-0000-4000-a000-000000000001';
@@ -150,6 +153,16 @@ class FakeCloud {
           for (final f in friends)
             if (f['player_code'] != args['code']) f,
         ];
+        return null;
+      case 'challenge_inbox':
+        return invites;
+      case 'challenge_state':
+        return challenge;
+      case 'challenge_close':
+        invites = [];
+        return null;
+      case 'friend_challenge':
+        lastMinutes = args['minutes'];
         return null;
       case 'admin_stats':
         return [

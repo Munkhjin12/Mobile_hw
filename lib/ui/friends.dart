@@ -12,6 +12,7 @@ import '../mn.dart';
 import 'app_colors.dart';
 import 'app_scope.dart';
 import 'common.dart';
+import 'friend_match.dart';
 import 'profile.dart';
 
 /// Найзуудын дэлгэцийг хаанаас ч нээнэ. Зочныг нэвтрэх хэсэг рүү оруулна.
@@ -246,7 +247,7 @@ class _FriendsState extends TaskState<FriendsScreen> {
       for (final f in friends)
         PlayerRow(
           f,
-          const [],
+          [PlayFriendButton(widget.db, f)],
           onTap: () async {
             await push(context, FriendProfile(widget.db, f));
             if (mounted) await load();
@@ -319,6 +320,8 @@ class _FriendProfileState extends TaskState<FriendProfile> {
           rating: f['rating'],
         ),
         feedback,
+        PlayFriendButton(widget.db, f),
+        const SizedBox(height: 8),
         SecondButton(
           Mn.removeFriend,
           busy ? null : remove,

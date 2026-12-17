@@ -102,6 +102,14 @@ String message(Object e) {
         return Mn.requestMissing;
       case 'request_limit':
         return Mn.requestLimit;
+      case 'not_friends':
+        return Mn.notFriends;
+      case 'in_game':
+        return Mn.inGame;
+      case 'friend_in_game':
+        return Mn.friendInGame;
+      case 'challenge_missing':
+        return Mn.inviteMissing;
       case 'reference_used':
         return Mn.paymentUsed;
       case 'self_review':
