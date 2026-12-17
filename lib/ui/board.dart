@@ -10,7 +10,9 @@ import 'package:chess/chess.dart' as c;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../chess/position.dart';
+import '../data/device_store.dart';
 import '../mn.dart';
+import 'app_colors.dart';
 import 'common.dart';
 
 // ───── БЛОК: Нэг дүрсний зураг ─────
@@ -55,20 +57,6 @@ class Board extends StatefulWidget {
 }
 
 class _BoardState extends State<Board> {
-  // ───── ӨНГӨ: хөлөг ─────
-  // "Light" нь цайвар нүд, "Dark" нь бараан нүдний өнгө.
-  static const squareLight = Color(0xffeae2c7); // энгийн нүд
-  static const squareDark = Color(0xff829973);
-  static const lastMoveLight = Color(0xffdce3a5); // сүүлийн нүүдэл
-  static const lastMoveDark = Color(0xffa8b86e);
-  static const premoveLight = Color(0xffe08a7e); // урьдчилсан нүүдэл
-  static const premoveDark = Color(0xffc0645a);
-  static const selectedColor = Color(0xffe8c76e); // сонгосон нүд ба санамж
-  static const coordOnLight = Color(0xff566951); // a–h, 1–8 бичиг
-  static const coordOnDark = Color(0xff24392b);
-  static const dotColor = Colors.black26; // очиж болох хоосон нүдний цэг
-  static const ringColor = Colors.black38; // идэж болох дүрсний цагираг
-
   // ───── БЛОК: Төлөв ─────
   String? from; // сонгосон нүд
   List<c.Move> options = []; // сонгосон дүрсний нүүдлүүд
@@ -178,12 +166,14 @@ class _BoardState extends State<Board> {
     bool inMove(String? move) =>
         move != null &&
         (move.substring(0, 2) == square || move.substring(2, 4) == square);
-    if (inMove(widget.premove)) return dark ? premoveDark : premoveLight;
-    if (chosen || widget.hint == square) return selectedColor;
-    if (inMove(widget.pos.line.lastOrNull)) {
-      return dark ? lastMoveDark : lastMoveLight;
+    if (inMove(widget.premove)) {
+      return dark ? AppColors.premoveDark : AppColors.premoveLight;
     }
-    return dark ? squareDark : squareLight;
+    if (chosen || widget.hint == square) return AppColors.selectedSquare;
+    if (inMove(widget.pos.line.lastOrNull)) {
+      return dark ? AppColors.lastMoveDark : AppColors.lastMoveLight;
+    }
+    return dark ? AppColors.squareDark : AppColors.squareLight;
   }
 
   // ───── БЛОК: Очиж болох нүдний тэмдэг ─────
@@ -195,8 +185,10 @@ class _BoardState extends State<Board> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: empty ? dotColor : null,
-          border: empty ? null : Border.all(color: ringColor, width: 3),
+          color: empty ? AppColors.legalMoveDot : null,
+          border: empty
+              ? null
+              : Border.all(color: AppColors.captureRing, width: 3),
         ),
       ),
     ),
@@ -220,7 +212,7 @@ class _BoardState extends State<Board> {
     final coord = TextStyle(
       fontSize: 9,
       fontWeight: FontWeight.w700,
-      color: dark ? coordOnDark : coordOnLight,
+      color: dark ? AppColors.coordOnDark : AppColors.coordOnLight,
     );
 
     return Semantics(
@@ -237,9 +229,9 @@ class _BoardState extends State<Board> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (x == 0)
+              if (x == 0 && deviceStore.coordinates)
                 Positioned(left: 2, top: 0, child: Text('$rank', style: coord)),
-              if (y == 7)
+              if (y == 7 && deviceStore.coordinates)
                 Positioned(
                   right: 2,
                   bottom: 0,
@@ -250,7 +242,8 @@ class _BoardState extends State<Board> {
                   padding: const EdgeInsets.all(3),
                   child: PieceIcon(colorCode(piece.color), piece.type.name),
                 ),
-              if (target) _targetMark(empty: piece == null),
+              if (target && deviceStore.legalMoves)
+                _targetMark(empty: piece == null),
             ],
           ),
         ),
@@ -260,7 +253,12 @@ class _BoardState extends State<Board> {
 
   // ───── БЛОК: 8×8 нүдийг угсрах ─────
   @override
-  Widget build(BuildContext context) => AspectRatio(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: deviceStore, // координат, нүүж болох нүдний тохиргоо
+    builder: (context, _) => _grid(),
+  );
+
+  Widget _grid() => AspectRatio(
     aspectRatio: 1,
     child: ClipRRect(
       borderRadius: BorderRadius.circular(8),
@@ -508,7 +506,7 @@ Future<bool?> showResult(
 }) {
   final colors = Theme.of(context).colorScheme;
   // ӨНГӨ
-  const gainColor = Color(0xff2e7d32); // рейтинг нэмэгдсэн
+  const gainColor = AppColors.ratingGain; // рейтинг нэмэгдсэн
   final lossColor = colors.error; // рейтинг хасагдсан
   final sameColor = colors.onSurface; // өөрчлөгдөөгүй
   final unratedColor = colors.primary; // рейтинггүй өрөг

@@ -4,6 +4,9 @@ insert into auth.users(id,raw_user_meta_data) values
  ('45051f77-a98d-4dba-a110-93cb9f902d17','{}'),('aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099','{}');
 update public.profiles set is_admin=true where id='aeabf5ce-6607-4cc6-a5e0-3b2fe9fe0099';
 update public.profiles set is_plus=true where id='45051f77-a98d-4dba-a110-93cb9f902d17';
+-- 009: дараагийн бодлогыг нээхийн тулд одоогийнхыг бодсон болгоно.
+create function pg_temp.solve(t uuid) returns void language plpgsql security definer as $$
+begin update public.puzzle_attempts set status='solved' where id=t; end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','45051f77-a98d-4dba-a110-93cb9f902d17',true);
 do $$
@@ -13,6 +16,7 @@ begin
   for n in 1..5 loop
     select * into strict t from public.consume_quota('puzzle');
     assert t.allowed and t.remaining=5-n and t.ticket is not null;
+    perform pg_temp.solve(t.ticket);
   end loop;
   select * into strict t from public.consume_quota('puzzle');
   assert not t.allowed and t.remaining=0 and t.ticket is null;
@@ -54,6 +58,7 @@ begin
  for n in 1..5 loop
    select * into strict t from public.consume_quota('puzzle');
    assert t.allowed and t.remaining is null and t.ticket is not null;
+   perform pg_temp.solve(t.ticket);
  end loop;
  for n in 1..2 loop
    assert (select allowed from public.consume_quota('analysis'));

@@ -1,39 +1,128 @@
 // ╔══════════════════════════════════════════════════════════════════╗
-// ║ account.dart — Профайл хуудас                                    ║
+// ║ account.dart — Профайл хуудасны нэвтрэх хэсэг                    ║
 // ║                                                                  ║
-// ║ LoginForm: нэвтрэх, бүртгүүлэх форм                              ║
-// ║ ProfilePanel: нэр, рейтинг, Premium, гарах товч                  ║
-// ║ Хоёул бие даасан: LoginForm(db) гэж хаана ч тавьж болно.         ║
+// ║ AccountPanel: зочин бол LoginForm, нэвтэрсэн бол ProfilePanel    ║
+// ║ LoginForm: Тоглогч / Админ сонголт                               ║
+// ║ AuthCard: нэвтрэх, нууц үг сэргээх дэлгэцийн нийтлэг карт        ║
 // ╚══════════════════════════════════════════════════════════════════╝
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../data/cloud.dart';
 import '../mn.dart';
+import 'app_scope.dart';
 import 'common.dart';
-import 'membership.dart';
 import 'password_recovery.dart';
+import 'profile.dart';
 
 // Баталгаажуулах имэйл дээр дарахад буцаж ирэх хаяг.
 String? get _redirect => Uri.base.scheme == 'https' || Uri.base.scheme == 'http'
     ? Uri.base.origin
     : null;
 
-// ═════ ХУУДАС: Профайл ═════
-// Холболтгүй, нэвтрээгүй, нэвтэрсэн гэсэн гурван байдлын нэгийг харуулна.
+// Бүтэн дэлгэц хэрэгтэй бол Account(db), өөр Body дотор зөөх бол AccountPanel(db).
 class Account extends StatelessWidget {
   final SupabaseClient? db;
   const Account(this.db, {super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      GradientBackground(child: Body([AccountPanel(db)]));
+}
+
+// Холболтгүй, нэвтрээгүй, нэвтэрсэн төлөвийг шалгаад тохирох блокийг үзүүлнэ.
+class AccountPanel extends StatelessWidget {
+  final SupabaseClient? db;
+  const AccountPanel(this.db, {super.key});
+
   @override
   Widget build(BuildContext context) {
     final db = this.db;
-    if (db == null) {
-      return Body([heading(context, Mn.profile), const Text(Mn.offlineConfig)]);
-    }
-    if (db.auth.currentUser == null) {
-      return Body([heading(context, Mn.account), LoginForm(db)]);
-    }
-    return Body([heading(context, Mn.profile), ProfilePanel(db)]);
+    return BlockGroup([
+      if (db == null) ...[
+        const SectionHeading(Mn.profile),
+        const Text(Mn.offlineConfig),
+        gap,
+      ] else if (db.auth.currentUser == null) ...[
+        LoginForm(db),
+        gap,
+      ] else
+        ProfilePanel(db),
+      // Хичээлийн ахиц, тохиргоо нь бүртгэлгүй үед ч ажиллана.
+      if (db?.auth.currentUser == null) ...[
+        const LessonProgress(),
+        const SettingsTile(),
+      ],
+    ]);
   }
+}
+
+// ───── БЛОК: Нэвтрэх дэлгэцийн карт ─────
+// Лого, гарчиг, тайлбарын доор формын блокууд орно.
+class AuthCard extends StatelessWidget {
+  final String title;
+  final String? help;
+  final List<Widget> children;
+  const AuthCard(this.title, this.children, {this.help, super.key});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: InfoCard([
+      const SizedBox(height: 8),
+      const Center(child: BrandLogo()),
+      gap,
+      Text(
+        title,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineMedium,
+      ),
+      if (help != null) ...[
+        const SizedBox(height: 8),
+        Text(help!, textAlign: TextAlign.center),
+      ],
+      const SizedBox(height: 20),
+      ...children,
+    ]),
+  );
+}
+
+// ───── БЛОК: Нууц үгийн талбар (харуулах товчтой) ─────
+class PasswordField extends StatefulWidget {
+  final TextEditingController controller;
+  final String label;
+  final bool isNew; // шинэ нууц үг эсэх (autofill-д хэрэгтэй)
+  final VoidCallback? onSubmitted;
+  const PasswordField(
+    this.controller, {
+    this.label = Mn.password,
+    this.isNew = false,
+    this.onSubmitted,
+    super.key,
+  });
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool visible = false;
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: widget.controller,
+    obscureText: !visible,
+    autocorrect: false,
+    enableSuggestions: false,
+    autofillHints: [
+      widget.isNew ? AutofillHints.newPassword : AutofillHints.password,
+    ],
+    onSubmitted: (_) => widget.onSubmitted?.call(),
+    decoration: InputDecoration(
+      labelText: widget.label,
+      prefixIcon: const Icon(Icons.lock_outline),
+      suffixIcon: IconButton(
+        tooltip: visible ? Mn.hidePassword : Mn.showPassword,
+        icon: Icon(visible ? Icons.visibility_off : Icons.visibility),
+        onPressed: () => setState(() => visible = !visible),
+      ),
+    ),
+  );
 }
 
 // ═════ БЛОК: Нэвтрэх, бүртгүүлэх форм ═════
@@ -49,8 +138,8 @@ class _LoginFormState extends TaskState<LoginForm> {
   final email = TextEditingController(),
       password = TextEditingController(),
       name = TextEditingController();
+  bool adminMode = false; // сонгосон хэсэг: Тоглогч эсвэл Админ
   bool signup = false; // true бол бүртгүүлэх, false бол нэвтрэх
-  bool visible = false; // нууц үгийг харуулах эсэх
   bool resend = false; // имэйл дахин илгээх товч гаргах эсэх
   String? info;
 
@@ -67,6 +156,11 @@ class _LoginFormState extends TaskState<LoginForm> {
     final addr = email.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(addr)) {
       error = Mn.invalidEmail;
+      return;
+    }
+    if (adminMode) {
+      // Эрхийг серверийн profiles.is_admin-аар шалгана (main.dart, loginAdmin).
+      error = await AppScope.of(context).loginAdmin(addr, password.text);
       return;
     }
     if (signup && password.text.length < 6) {
@@ -113,24 +207,31 @@ class _LoginFormState extends TaskState<LoginForm> {
     info = Mn.confirmEmail;
   });
 
-  // ───── БЛОК: Нэвтрэх, бүртгүүлэх сонголт ─────
-  Widget _modePicker() => ChoiceBar<bool>(
-    const {false: Mn.login, true: Mn.signup},
-    signup,
-    busy
-        ? null
-        : (v) => setState(() {
-            signup = v;
-            info = null;
-            error = null;
-          }),
+  // ───── БЛОК: Формын горим солих ─────
+  void _switch({bool admin = false, bool signup = false}) => setState(() {
+    adminMode = admin;
+    this.signup = signup;
+    info = null;
+    error = null;
+    resend = false;
+    password.clear();
+  });
+
+  // ───── БЛОК: Тоглогч, Админ сонголт ─────
+  Widget _rolePicker() => ChoiceBar<bool>(
+    const {false: Mn.playerRole, true: Mn.adminRole},
+    adminMode,
+    busy ? null : (admin) => _switch(admin: admin),
   );
 
   // ───── БЛОК: Нэрийн талбар (зөвхөн бүртгүүлэхэд) ─────
   Widget _nameField() => TextField(
     controller: name,
-    decoration: const InputDecoration(labelText: Mn.username),
     maxLength: 24,
+    decoration: const InputDecoration(
+      labelText: Mn.username,
+      prefixIcon: Icon(Icons.person_outline),
+    ),
   );
 
   // ───── БЛОК: Имэйлийн талбар ─────
@@ -138,155 +239,64 @@ class _LoginFormState extends TaskState<LoginForm> {
     controller: email,
     autocorrect: false,
     keyboardType: TextInputType.emailAddress,
-    decoration: const InputDecoration(labelText: Mn.email),
+    autofillHints: const [AutofillHints.email],
+    decoration: const InputDecoration(
+      labelText: Mn.email,
+      prefixIcon: Icon(Icons.mail_outline),
+    ),
   );
 
-  // ───── БЛОК: Нууц үгийн талбар ─────
-  Widget _passwordField() => TextField(
-    controller: password,
-    obscureText: !visible,
-    onSubmitted: (_) => submit(),
-    decoration: InputDecoration(
-      labelText: Mn.password,
-      suffixIcon: IconButton(
-        tooltip: Mn.showPassword,
-        icon: Icon(visible ? Icons.visibility_off : Icons.visibility),
-        onPressed: () => setState(() => visible = !visible),
-      ),
-    ),
+  // ───── БЛОК: Илгээх товч (хүлээж байхад эргэлдэнэ) ─────
+  Widget _submitButton(String label) => FilledButton(
+    onPressed: busy ? null : submit,
+    child: busy
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              semanticsLabel: Mn.busy,
+            ),
+          )
+        : Text(label),
   );
 
   // ───── БЛОК: Формыг угсрах (дээрээс доош дарааллаар) ─────
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    // ӨНГӨ
-    final buttonColor = colors.primary;
-    final buttonText = colors.onPrimary;
-    final linkColor = colors.primary;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _modePicker(),
-        gap,
-        if (signup) ...[_nameField(), gap],
-        _emailField(),
-        gap,
-        _passwordField(),
-        gap,
-        feedback,
-        MainButton(
-          signup ? Mn.signup : Mn.login,
-          busy ? null : submit,
-          color: buttonColor,
-          textColor: buttonText,
+  Widget build(BuildContext context) => BlockGroup([
+    const SizedBox(height: 8),
+    _rolePicker(),
+    AuthCard(
+      adminMode
+          ? Mn.adminLogin
+          : signup
+          ? Mn.signup
+          : Mn.welcome,
+      help: adminMode ? Mn.adminLoginHelp : Mn.playerLoginHelp,
+      [
+        AutofillGroup(
+          child: BlockGroup([
+            if (signup) ...[_nameField(), const SizedBox(height: 8)],
+            _emailField(),
+            gap,
+            PasswordField(password, isNew: signup, onSubmitted: submit),
+          ]),
         ),
+        gap,
+        if (error != null) ...[ErrorText(error!), gap],
+        _submitButton(signup ? Mn.signup : Mn.login),
+        if (info != null) ...[gap, Text(info!)],
+        if (resend) LinkButton(Mn.resendEmail, busy ? null : resendEmail),
         if (!signup)
           LinkButton(
             Mn.forgotPassword,
             busy ? null : () => run(openPasswordRecovery),
-            color: linkColor,
           ),
-        if (info != null) ...[gap, Text(info!)],
-        if (resend)
+        if (!adminMode)
           LinkButton(
-            Mn.resendEmail,
-            busy ? null : resendEmail,
-            color: linkColor,
+            signup ? Mn.haveAccount : Mn.noAccount,
+            busy ? null : () => _switch(signup: !signup),
           ),
       ],
-    );
-  }
-}
-
-// ═════ БЛОК: Нэвтэрсэн хэрэглэгчийн мэдээлэл ═════
-class ProfilePanel extends StatefulWidget {
-  final SupabaseClient db;
-  const ProfilePanel(this.db, {super.key});
-  @override
-  State<ProfilePanel> createState() => _ProfilePanelState();
-}
-
-class _ProfilePanelState extends TaskState<ProfilePanel> {
-  // ───── БЛОК: Төлөв ─────
-  Json? profile; // profiles хүснэгтийн мөр
-  DateTime? until; // Premium дуусах хугацаа
-  bool get premium => until?.isAfter(DateTime.now()) == true;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.db.auth.currentUser != null) load();
-  }
-
-  // ───── БЛОК: Профайлыг серверээс унших ─────
-  Future<void> load() => run(() async {
-    profile = await widget.db
-        .from('profiles')
-        .select()
-        .eq('id', widget.db.auth.currentUser!.id)
-        .single();
-    until = membershipDate(await widget.db.rpc('paid_until'));
-  });
-
-  // ───── БЛОК: Нэр, имэйл, рейтингийн мөр ─────
-  Widget _userTile(Json p) {
-    // ӨНГӨ
-    final background = Theme.of(context).colorScheme.surfaceContainerLow;
-
-    return ActionTile(
-      Icons.person_outline,
-      p['username'],
-      '${widget.db.auth.currentUser?.email ?? ''}\n${Mn.rating}  ${p['rating']}',
-      null,
-      background: background,
-    );
-  }
-
-  // ───── БЛОК: Premium мөр ─────
-  Widget _premiumTile() {
-    // ӨНГӨ
-    final background = Theme.of(context).colorScheme.surfaceContainerLow;
-
-    return ActionTile(
-      Icons.workspace_premium,
-      premium ? Mn.paidActive : Mn.premium,
-      premium
-          ? '${Mn.validThrough} ${billingDate(until!.subtract(const Duration(microseconds: 1)))}'
-          : Mn.premiumSub,
-      () async {
-        await push(context, MembershipScreen(widget.db));
-        if (mounted) await load();
-      },
-      background: background,
-    );
-  }
-
-  // ───── БЛОК: Гарах товч ─────
-  Widget _logoutButton() {
-    // ӨНГӨ
-    final textColor = Theme.of(context).colorScheme.primary;
-
-    return LinkButton(
-      Mn.logout,
-      busy ? null : () => run(() => widget.db.auth.signOut()),
-      color: textColor,
-    );
-  }
-
-  // ───── БЛОК: Хэсгийг угсрах (дээрээс доош дарааллаар) ─────
-  @override
-  Widget build(BuildContext context) {
-    final p = profile;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        feedback,
-        if (p == null && !busy) SecondButton(Mn.retry, load),
-        if (p != null) ...[_userTile(p), _premiumTile()],
-        _logoutButton(),
-      ],
-    );
-  }
+    ),
+  ]);
 }

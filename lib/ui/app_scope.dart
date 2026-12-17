@@ -5,29 +5,33 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../chess/offline.dart';
 
-// ───── БЛОК: Доод цэсний дугаар ─────
-// Доод цэсний зүүнээс баруун тийш дараалал. Зөвхөн эдгээр тоог сольж цэсний
-// байрыг өөрчилнө, хуудас нь дагаж шилжинэ. 0, 1, 2, 3 тус бүр нэг удаа орно.
-const homeTab = 0, playTab = 1, puzzleTab = 2, profileTab = 3, newfileTab = 4;
+// Цэсний дараалал өөрчлөгдсөн ч эдгээр нэрээр нь зөв хуудсыг нээнэ.
+enum AppTab { home, play, puzzle, profile, online }
 
 class AppScope extends InheritedWidget {
   final SupabaseClient? db; // Supabase холболт, офлайн бол null
   final String? uid; // нэвтэрсэн хэрэглэгчийн id, зочин бол null
   final Offline offline; // компьютертэй тоглож буй өрөг
-  final ValueChanged<int> selectTab; // доод цэсний хуудас солих
+  final AppTab tab; // одоо нээлттэй үндсэн хуудас
+  final ValueChanged<AppTab> selectTab; // үндсэн цэсний хуудас солих
+
+  /// Админаар нэвтэрнэ. Эрхгүй бол тайлбар буцааж, дансыг гаргана.
+  final Future<String?> Function(String email, String password) loginAdmin;
   const AppScope({
     required this.db,
     required this.uid,
     required this.offline,
+    required this.tab,
     required this.selectTab,
+    required this.loginAdmin,
     required super.child,
     super.key,
   });
 
   bool get loggedIn => uid != null && db != null;
 
-  /// Нээлттэй дэлгэцүүдийг хаагаад доод цэсний [tab] хуудас руу шилжинэ.
-  void openTab(BuildContext context, int tab) {
+  /// Нэмэлт дэлгэцүүдийг хаагаад үндсэн цэсний [tab] хуудас руу шилжинэ.
+  void openTab(BuildContext context, AppTab tab) {
     Navigator.of(context).popUntil((route) => route.isFirst);
     selectTab(tab);
   }
@@ -37,5 +41,24 @@ class AppScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AppScope old) =>
-      db != old.db || uid != old.uid || offline != old.offline;
+      db != old.db ||
+      uid != old.uid ||
+      offline != old.offline ||
+      tab != old.tab;
+}
+
+// ───── БЛОК: Цэсний хуудас нээгдэх бүрд өгөгдлөө шинэчлэх ─────
+// IndexedStack хуудсуудыг санаж байдаг тул буцаж ороход load() дахин дуудна.
+mixin ReloadOnTab<T extends StatefulWidget> on State<T> {
+  AppTab get tab;
+  Future<void> load();
+  bool _shown = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = AppScope.of(context).tab == tab;
+    if (shown && !_shown) load();
+    _shown = shown;
+  }
 }

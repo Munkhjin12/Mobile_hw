@@ -37,7 +37,6 @@ abstract final class Mn {
   static const heroTop = "ӨДРИЙН ДАСГАЛ";
   static const heroTitle = "Нүүдлээ\nолоорой.";
   static const heroBody = "Тактикийн бодлогоор ур чадвараа сориорой.";
-  static const newfile = "Шинэ файл";
   static const heroButton = "Бодлого бодох";
   static const practice = "Дасгал";
   static const offlineSub = "5 түвшин · Рейтинггүй";
@@ -95,9 +94,6 @@ abstract final class Mn {
     "q": "Бэрс",
     "k": "Ноён",
   };
-  static const theme = "Өнгөний горим солих";
-  static const pickColor = "Аппын өнгө сонгох";
-  static const pickPlace = "Мөрийн байрлал сонгох";
   static const back = "Буцах";
   static const active = "Үргэлжилж буй өрөг";
   static const guest = "Зочин";
@@ -325,4 +321,153 @@ abstract final class Mn {
   static const resendWait = "Дахин илгээх хүртэл";
   static const seconds = "сек";
   static const tryAgain = "Дахин шалгах";
+
+  // ───── Бодлогын дараалал ─────
+  static const puzzleGroup = 'Бүлэг';
+  static const puzzleProgress = 'Нийт ахиц';
+  static const nextPuzzle = 'Дараагийн бодлого';
+  static const resumePuzzle = 'Бодлогоо үргэлжлүүлэх';
+  static const puzzleLocked = 'Өмнөх бодлогоо бодсоны дараа энэ нээгдэнэ.';
+  static const allSolved =
+      'Бүх бодлогыг бодож дууслаа. Бодсон бодлогоо давтаж болно.';
+  static const stateSolved = 'бодсон';
+  static const stateOpen = 'нээлттэй';
+  static const stateLocked = 'түгжээтэй';
+  static const correctMove = 'Зөв. Үргэлжлүүлээрэй.';
+  static const puzzleList = 'Бодлогын жагсаалт';
+  static const puzzleFree = 'Өнөөдөр үлдсэн шинэ бодлого';
+  static const unlimited = 'хязгааргүй';
+  static const replayFree = 'Бодсон бодлогыг давтахад өдрийн эрх хасагдахгүй.';
+
+  // ───── Тоглогч, админы нэвтрэлт ─────
+  static const playerRole = 'Тоглогч';
+  static const welcome = 'Тавтай морил';
+  static const playerLoginHelp =
+      'Рейтинг, бодлогын ахиц, найзуудаа хадгалахын тулд нэвтэрнэ үү.';
+  static const adminLogin = 'Админаар нэвтрэх';
+  static const adminLoginHelp =
+      'Зөвхөн удирдлагын эрхтэй данс нэвтэрнэ. Эрхийг сервер шалгана.';
+  static const notAdmin =
+      'Энэ данс админ эрхгүй байна. «Тоглогч» хэсгээр нэвтэрнэ үү.';
+  static const noAccount = 'Бүртгэлгүй юу? Бүртгүүлэх';
+  static const haveAccount = 'Бүртгэлтэй юу? Нэвтрэх';
+  static const hidePassword = 'Нууц үгийг нуух';
+
+  // ───── Хичээл ─────
+  static const lessons = 'Хичээл';
+  static const lessonsDone = 'хичээл дууссан';
+  static const continueLesson = 'Үргэлжлүүлэх хичээл';
+  static const continueAction = 'Үргэлжлүүлэх';
+  static const lessonGoal = 'Зорилго';
+  static const attackGoal = 'Өрсөлдөгчийн алдааг ашиглаж урхиа гүйцээгээрэй.';
+  static const defendGoal = 'Урхинд орохгүй зөв хариуг олоорой.';
+  static const startPosition = 'Эхлэх байрлал';
+  static const startLesson = 'Хичээлийг эхлүүлэх';
+  static const opponentReply = 'Өрсөлдөгчийн хариу';
+  static const lessonIdea = 'Гол санаа';
+  static const completed = 'Дууссан';
+  static const exercisesDone = 'дасгал';
+  static const famousTraps = 'Алдартай урхи';
+  static const historicGames = 'Түүхэн өргөөс';
+
+  // ───── Админ: самбараас бодлого үүсгэх ─────
+  static const addPuzzleShort = 'Бодлого';
+  static const pickPosition = '1. Байрлалаа сонгох';
+  static const pickPositionHelp =
+      'Хоёр талын нүүдлийг самбар дээр тоглуулж, бодлого эхлэх байрлалд хүрнэ үү.';
+  static const useFen = 'FEN-ээр байрлал оруулах (нэмэлт)';
+  static const loadFen = 'Байрлалыг ачаалах';
+  static const resetBoard = 'Эхнээс нь';
+  static const createFromPosition = 'Энэ байрлалаас бодлого үүсгэх';
+  static const recordSolution = '2. Шийдлийг бүртгэх';
+  static const changePosition = 'Байрлалаа солих';
+  static const previewSolution = '3. Шийдлийг үзэх';
+  static const preview = 'Урьдчилж үзэх';
+  static const editSolution = 'Шийдлийг засах';
+  static const savePuzzle = 'Бодлогыг хадгалах';
+  static const setupMove = 'Өрсөлдөгчийн бэлтгэх нүүдэл';
+  static const solverMove = 'Бодогчийн зөв нүүдэл';
+  static const autoReply = 'Өрсөлдөгчийн автомат хариу';
+  static const nowRecording = 'Одоо бүртгэх';
+  static const recordedMoves = 'Хадгалагдах нүүдлүүд';
+  static const solutionReady =
+      'Шийдэл бодогчийн нүүдлээр дууссан тул хадгалж болно. Үргэлжлүүлбэл дараагийн автомат хариуг нүүнэ үү.';
+  static const solutionNeedsSolver = 'Шийдэл бодогчийн нүүдлээр дуусах ёстой.';
+  static const gameOverHere =
+      'Энэ байрлалд өрөг дууссан тул бодлого үүсгэх боломжгүй.';
+  static const ratingRule = 'Рейтингийг 100–4000 хооронд бичнэ үү.';
+  static const themesHelp =
+      'Жишээ: мад, endgame. Таслал эсвэл зайгаар тусгаарлана.';
+  static const invalidThemes =
+      'Сэдэв тус бүр үсэг, тоо, зураасаас бүрдэнэ. Дээд тал нь 12 сэдэв.';
+  static const invalidPosition = 'Байрлал шатрын дүрэмд нийцэхгүй байна.';
+  static const invalidLine = 'Нүүдлийн дараалал дүрэмд нийцэхгүй байна.';
+  static const puzzleSaved = 'Хадгаллаа. Бодлогын дугаар';
+  static const puzzleExists = 'Энэ бодлого өмнө нь хадгалагдсан. Дугаар';
+  static const newPuzzle = 'Шинэ бодлого';
+  static const previous = 'Өмнөх';
+  static const next = 'Дараах';
+  static const forbidden = 'Энэ үйлдлийг зөвхөн админ хийнэ.';
+
+  // ───── Найзууд ─────
+  static const friends = 'Найзууд';
+  static const friendsSub = 'Хайх, хүсэлт илгээх, найзын жагсаалт';
+  static const findFriend = 'Найз хайх';
+  static const byId = 'ID-аар';
+  static const byName = 'Нэрээр';
+  static const playerId = 'Тоглогчийн ID';
+  static const idHelp = '8 тэмдэгттэй ID-г бүтнээр нь оруулна уу.';
+  static const nameHelp = 'Нэрийн 2-оос доошгүй үсгийг оруулна уу.';
+  static const search = 'Хайх';
+  static const notFound = 'Тохирох тоглогч олдсонгүй.';
+  static const copyId = 'ID хуулах';
+  static const idCopied = 'Тоглогчийн ID-г хууллаа.';
+  static const sendRequest = 'Хүсэлт илгээх';
+  static const pendingRequest = 'Хүлээгдэж буй';
+  static const incoming = 'Ирсэн хүсэлт';
+  static const outgoing = 'Илгээсэн хүсэлт';
+  static const cancelRequest = 'Цуцлах';
+  static const removeFriend = 'Найзаас хасах';
+  static const removeFriendConfirm = 'Энэ тоглогчийг найзаас хасах уу?';
+  static const isFriend = 'Найз';
+  static const noFriends =
+      'Одоогоор найз алга. ID эсвэл нэрээр нь хайж хүсэлт илгээгээрэй.';
+  static const requestSent = 'Найзын хүсэлт илгээлээ.';
+  static const nowFriends = 'Та хоёр найз боллоо.';
+  static const selfRequest = 'Өөртөө хүсэлт илгээх боломжгүй.';
+  static const alreadyRequested = 'Энэ тоглогчид хүсэлт илгээсэн байна.';
+  static const alreadyFriends = 'Та хоёр аль хэдийн найз байна.';
+  static const requestMissing =
+      'Хүсэлт өөрчлөгдсөн байна. Жагсаалтаа шинэчилнэ үү.';
+  static const requestLimit =
+      'Хариу хүлээж буй хүсэлт 50-д хүрсэн байна. Заримыг нь цуцална уу.';
+  static const searchLimit =
+      'Хэт олон удаа хайлаа. Нэг минутын дараа дахин оролдоно уу.';
+  static const friendCount = 'найз';
+  static const requestCount = 'шинэ хүсэлт';
+  static const loginForFriends = 'Найз нэмэхийн тулд нэвтэрнэ үү.';
+
+  // ───── Профайл ─────
+  static const progress = 'Ахиц';
+  static const gameHistory = 'Өргийн түүх';
+  static const allGames = 'Бүх өргийг үзэх';
+  static const noGames = 'Онлайнаар тоглож дууссан өрөг энд хадгалагдана.';
+  static const resultWon = 'Хожсон';
+  static const resultLost = 'Хожигдсон';
+
+  // ───── Тохиргоо ─────
+  static const settings = 'Тохиргоо';
+  static const settingsSub = 'Тоглолт, бүртгэл, аппын тухай';
+  static const gameplay = 'Тоглолт';
+  static const showCoordinates = 'Самбарын координат';
+  static const showCoordinatesSub = 'Захын нүдэнд a–h, 1–8 тэмдэглэгээ';
+  static const showLegalMoves = 'Нүүж болох нүдний тэмдэг';
+  static const showLegalMovesSub = 'Хөлөг сонгоход очих нүднүүдийг тэмдэглэнэ';
+  static const autoFlipDefault = 'Ээлж бүрт самбар эргүүлэх';
+  static const autoFlipDefaultSub = '«Найзтайгаа тоглох» өргийн анхны сонголт';
+  static const accountSection = 'Бүртгэл';
+  static const about = 'Аппын тухай';
+  static const version = 'Хувилбар';
+  static const appVersion = '1.0.0'; // pubspec.yaml-ийн version-тэй ижил
+  static const logoutConfirm = 'Бүртгэлээсээ гарах уу?';
 }

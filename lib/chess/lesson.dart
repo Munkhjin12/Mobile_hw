@@ -36,6 +36,9 @@ class LessonRun {
   int index = 0;
   late final bool black;
   late final int startPly;
+
+  /// Ахиц хадгалах түлхүүр. Жагсаалтын дараалал солигдоход өөрчлөгдөхгүй.
+  String get id => lesson.setup;
   Drill get drill => defend ? lesson.defense : lesson.attack;
   bool get done => index == _line.length;
   int get step => index ~/ 2;
@@ -62,11 +65,28 @@ class LessonRun {
   }
   // ───── БЛОК: Нүүдэл шалгах ─────
   // Зөв бол өрсөлдөгчийн хариуг өөрөө нүүнэ. Буруу бол false буцаана.
-  bool play(String move) {
-    if (done || move != expected) return false;
+  // autoReply: false бол хариуг дараа нь reply() дуудаж гаргана.
+  bool play(String move, {bool autoReply = true}) {
+    if (done || waitingReply || move != expected) return false;
     pos.play(_line[index++]);
-    if (!done) pos.play(_line[index++]);
+    if (autoReply) reply();
     return true;
+  }
+
+  /// Хэрэглэгч нүүсэн, өрсөлдөгчийн хариу хараахан гараагүй үе.
+  bool get waitingReply => !done && index.isOdd;
+
+  // ───── БЛОК: Өрсөлдөгчийн автомат хариу ─────
+  void reply() {
+    if (waitingReply) pos.play(_line[index++]);
+  }
+
+  // ───── БЛОК: Хадгалсан алхмаас үргэлжлүүлэх ─────
+  void resume(int saved) {
+    while (index < saved && !done) {
+      pos.play(_line[index++]);
+    }
+    reply();
   }
 
   // ───── БЛОК: Нэг алхам буцаах ─────

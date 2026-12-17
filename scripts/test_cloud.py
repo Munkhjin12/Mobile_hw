@@ -13,4 +13,5 @@ if urlparse(status["API_URL"]).hostname not in {"localhost", "127.0.0.1"}:
 env = os.environ.copy()
 env["LOCAL_ANON_KEY"] = status.get("PUBLISHABLE_KEY") or status["ANON_KEY"]
 subprocess.run(["flutter", "test", "--no-pub", "--reporter", "expanded",
-                "test/cloud_flow_test.dart"], cwd=root, env=env, check=True)
+                "--concurrency=1",
+                "test/cloud_flow_test.dart", "test/cloud_features_test.dart"], cwd=root, env=env, check=True)
