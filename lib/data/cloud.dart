@@ -35,6 +35,10 @@ Future<SupabaseClient?> connectCloud({bool detectSessionInUri = true}) async {
   return Supabase.instance.client;
 }
 
+// ───── БЛОК: Нүүдэл шалгах функцийн байршил ─────
+// Функцийг өгөгдлийн сантай нэг бүсэд (Токио) ажиллуулбал нүүдэл хурдан хадгална.
+const moveRegion = {'forceFunctionRegion': 'ap-northeast-1'};
+
 // ───── БЛОК: Нууц үг сэргээх үеийн алдааны текст ─────
 String recoveryRequestError(AuthException e) {
   final status = int.tryParse(e.statusCode ?? '');

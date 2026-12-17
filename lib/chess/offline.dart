@@ -11,8 +11,15 @@ typedef Computer = Future<String?> Function(Map<String, dynamic>);
 // Өөрчлөгдөх бүрдээ notifyListeners() дуудаж дэлгэцийг шинэчилнэ.
 class Offline extends ChangeNotifier {
   final Computer computer;
-  Offline({Computer? computer})
-    : computer = computer ?? ((input) => compute(chooseMove, input));
+  Offline({Computer? computer}) : computer = computer ?? _think;
+
+  // Вебт compute нь дэлгэцтэй нэг урсгалд ажилладаг. Эхлээд хүний нүүдлийг
+  // зуруулахын тулд түр хүлээнэ.
+  static Future<String?> _think(Map<String, dynamic> input) async {
+    if (kIsWeb) await Future<void>.delayed(const Duration(milliseconds: 50));
+    return compute(chooseMove, input);
+  }
+
   Position pos = Position();
   bool started = false, thinking = false, engineError = false;
   c.Color human = c.Color.WHITE;

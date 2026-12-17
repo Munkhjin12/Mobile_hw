@@ -21,8 +21,6 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: "Bearer " + token } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: { user }, error: authError } = await client.auth.getUser(token);
-  if (authError || !user) return reply(401, { error: "unauthorized" });
   let body;
   try {
     body = await req.json();
@@ -33,9 +31,13 @@ Deno.serve(async (req) => {
     !body || typeof body.gid !== "string" || typeof body.uci !== "string" ||
     !Number.isInteger(body.ply)
   ) return reply(400, { error: "invalid_request" });
-  const { data: s, error } = await client.rpc("game_snapshot", {
-    gid: body.gid,
-  });
+  // Хэрэглэгч ба өргийг зэрэг уншиж хугацаа хэмнэнэ.
+  const [{ data: { user }, error: authError }, { data: s, error }] =
+    await Promise.all([
+      client.auth.getUser(token),
+      client.rpc("game_snapshot", { gid: body.gid }),
+    ]);
+  if (authError || !user) return reply(401, { error: "unauthorized" });
   if (error || !s) return reply(404, { error: "game_missing" });
   const g = s.game;
   if (g.finished_at || g.ply !== body.ply) {

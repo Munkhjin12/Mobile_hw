@@ -333,6 +333,7 @@ abstract final class Mn {
   static const stateSolved = 'бодсон';
   static const stateOpen = 'нээлттэй';
   static const stateLocked = 'түгжээтэй';
+  static const checkingMove = 'Шалгаж байна…';
   static const correctMove = 'Зөв. Үргэлжлүүлээрэй.';
   static const puzzleList = 'Бодлогын жагсаалт';
   static const puzzleFree = 'Өнөөдөр үлдсэн шинэ бодлого';

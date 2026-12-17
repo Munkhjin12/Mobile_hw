@@ -30,6 +30,18 @@ class Position {
     }
     return pos;
   }
+  // ───── БЛОК: Нүүдлийн шинэ жагсаалтад хүргэх ─────
+  // Зөвхөн нэмэгдсэн нүүдлийг тоглоно. Жагсаалт зөрсөн бол эхнээс нь босгоно.
+  Position follow(List<String> moves) {
+    for (var i = 0; i < line.length; i++) {
+      if (i >= moves.length || moves[i] != line[i]) {
+        return Position.replay(moves);
+      }
+    }
+    moves.skip(line.length).toList().forEach(play);
+    return this;
+  }
+
   // ───── БЛОК: Нүүх (дүрмийн бус бол алдаа шиднэ) ─────
   void play(String input) {
     final move = game.generate_moves().firstWhere(
