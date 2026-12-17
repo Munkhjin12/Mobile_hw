@@ -35,3 +35,6 @@ enable_confirmations = false
 
 [functions.play-move]
 verify_jwt = false
+
+[functions.add-puzzle]
+verify_jwt = false

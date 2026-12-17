@@ -12,6 +12,7 @@ import '../mn.dart';
 import '../data/cloud.dart';
 import '../platform/recovery_location_stub.dart'
     if (dart.library.js_interop) '../platform/recovery_location_web.dart';
+import 'account.dart';
 import 'common.dart';
 
 // ───── БЛОК: Сэргээх хуудас нээх ─────
@@ -152,12 +153,13 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
     AutofillGroup(
       child: Column(
         children: [
-          _passwordField(password, Mn.newPassword),
+          PasswordField(password, label: Mn.newPassword, isNew: true),
           gap,
-          _passwordField(
+          PasswordField(
             confirmation,
-            Mn.confirmNewPassword,
-            onSubmitted: (_) => save(),
+            label: Mn.confirmNewPassword,
+            isNew: true,
+            onSubmitted: save,
           ),
         ],
       ),
@@ -173,22 +175,11 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
     autocorrect: false,
     keyboardType: TextInputType.emailAddress,
     autofillHints: const [AutofillHints.email],
-    decoration: const InputDecoration(labelText: Mn.email),
+    decoration: const InputDecoration(
+      labelText: Mn.email,
+      prefixIcon: Icon(Icons.mail_outline),
+    ),
     onSubmitted: (_) => request(),
-  );
-
-  // ───── БЛОК: Нууц үгийн талбар ─────
-  Widget _passwordField(
-    TextEditingController controller,
-    String label, {
-    ValueChanged<String>? onSubmitted,
-  }) => TextField(
-    controller: controller,
-    obscureText: true,
-    autocorrect: false,
-    autofillHints: const [AutofillHints.newPassword],
-    decoration: InputDecoration(labelText: label),
-    onSubmitted: onSubmitted,
   );
 
   // ───── БЛОК: "Профайл нээх" товч ─────
@@ -212,11 +203,13 @@ class _RecoveryState extends TaskState<PasswordRecovery> {
   @override
   Widget build(BuildContext context) => AppPage(
     appBar: AppBar(title: const Text(Mn.brand)),
+    gradient: true,
     body: Body([
-      heading(context, saved ? Mn.passwordUpdated : Mn.recoverPassword),
-      feedback,
-      if (!saved) ...(owner == null ? _requestPage() : _newPasswordPage()),
-      _profileButton(),
+      AuthCard(saved ? Mn.passwordUpdated : Mn.recoverPassword, [
+        feedback,
+        if (!saved) ...(owner == null ? _requestPage() : _newPasswordPage()),
+        _profileButton(),
+      ]),
     ]),
   );
 }

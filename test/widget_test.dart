@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shatarplus/main.dart';
 import 'package:shatarplus/chess/position.dart';
 import 'package:shatarplus/chess/offline.dart';
+import 'package:shatarplus/ui/app_scope.dart';
 import 'package:shatarplus/ui/offline_game.dart';
 import 'package:shatarplus/ui/board.dart';
 import 'package:shatarplus/ui/local_game.dart';
@@ -17,7 +18,14 @@ void main() {
     await t.pumpWidget(const ShatarPlus());
     await t.pumpAndSettle();
     expect(find.text(Mn.homeTitle), findsOneWidget);
-    await t.tap(find.text(Mn.offline));
+    final computer = find
+        .descendant(
+          of: find.byKey(const ValueKey(AppTab.home)),
+          matching: find.text(Mn.offline),
+        )
+        .first;
+    await t.ensureVisible(computer);
+    await t.tap(computer);
     await t.pumpAndSettle();
     expect(find.text(Mn.start), findsOneWidget);
   });

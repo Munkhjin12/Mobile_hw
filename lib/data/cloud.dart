@@ -67,11 +67,41 @@ String message(Object e) {
       _ => Mn.authError,
     };
   }
-  if (e is PostgrestException && e.message.contains('no_puzzles')) {
-    return Mn.noPuzzle;
+  if (e is FunctionException) {
+    final details = e.details;
+    return switch (details is Map ? details['error'] : null) {
+      'invalid_position' => Mn.invalidPosition,
+      'invalid_line' => Mn.invalidLine,
+      'invalid_rating' => Mn.ratingRule,
+      'invalid_themes' => Mn.invalidThemes,
+      'forbidden' => Mn.forbidden,
+      _ => Mn.error,
+    };
   }
   if (e is PostgrestException) {
     switch (e.message) {
+      case 'no_puzzles':
+        return Mn.allSolved;
+      case 'puzzle_locked':
+        return Mn.puzzleLocked;
+      case 'puzzle_missing':
+        return Mn.noPuzzle;
+      case 'forbidden':
+        return Mn.forbidden;
+      case 'search_limit':
+        return Mn.searchLimit;
+      case 'player_missing':
+        return Mn.notFound;
+      case 'self_request':
+        return Mn.selfRequest;
+      case 'already_requested':
+        return Mn.alreadyRequested;
+      case 'already_friends':
+        return Mn.alreadyFriends;
+      case 'request_missing':
+        return Mn.requestMissing;
+      case 'request_limit':
+        return Mn.requestLimit;
       case 'reference_used':
         return Mn.paymentUsed;
       case 'self_review':

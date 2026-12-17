@@ -1,115 +1,65 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shatarplus/data/cloud.dart';
 import 'package:shatarplus/chess/position.dart';
+import 'support/local_supabase.dart';
 
 // Run against an isolated local Supabase stack, with email confirmations off.
 void main() {
-  final key = Platform.environment['LOCAL_ANON_KEY'] ?? '';
   test(
     'Freemium + admin-approved Premium, auth, RLS, matchmaking, Realtime, server moves and Elo',
     () async {
-      final clients = List.generate(
-        2,
-        (_) => SupabaseClient(
-          'http://127.0.0.1:54321',
-          key,
-          authOptions: AuthClientOptions(pkceAsyncStorage: _TestStorage()),
-        ),
-      );
-      final random = math.Random.secure();
-      final ids = <String>[];
+      final users = <LocalUser>[];
       try {
         for (var i = 0; i < 2; i++) {
-          final client = clients[i],
-              suffix =
-                  '${DateTime.now().microsecondsSinceEpoch}-${random.nextInt(999999)}',
-              email = 'flutter-$suffix@example.test',
-              pw = 'Shatar-$suffix!';
-          final sign = await client.auth.signUp(
-            email: email,
-            password: pw,
-            data: {'username': 'Туршилт $i'},
+          final u = await createUser('Туршилт $i');
+          users.add(u);
+          await u.db.auth.signOut();
+          await u.db.auth.signInWithPassword(
+            email: u.email,
+            password: u.password,
           );
-          expect(sign.session, isNotNull);
-          ids.add(sign.user!.id);
-          await client.auth.signOut();
-          await client.auth.signInWithPassword(email: email, password: pw);
           expect(
-            (await client.from('profiles').select('rating').single())['rating'],
+            (await u.db.from('profiles').select('rating').single())['rating'],
             1200,
           );
         }
+        // Админ данс тоглож чадахгүй тул хүсэлтийг тусдаа админ батална.
+        users.add(await createUser('Туршилт админ', admin: true));
+        final clients = [users[0].db, users[1].db], reviewer = users[2].db;
+        final ids = [for (final u in users) u.id];
         final a = clients.first, b = clients.last;
         // Freemium: a free account starts with 5 puzzles for the day.
         final free = await quota(a, 'puzzle');
         expect(free['allowed'], true);
         expect(free['remaining'], 4);
-        // The isolated local stack seeds only the test reviewer role.
-        final role = await Process.run('docker', [
-          'exec',
-          'supabase_db_shatarplus',
-          'psql',
-          '-U',
-          'postgres',
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-c',
-          "update public.profiles set is_admin=true where id='${ids.last}'::uuid",
-        ]);
-        expect(role.exitCode, 0, reason: role.stderr.toString());
-        final req = await a.rpc(
-          'request_payment',
-          params: {'transfer_reference': 'local-${ids.first}'},
-        );
-        await b.rpc(
-          'review_payment',
-          params: {
-            'request_id': req,
-            'approve': true,
-            'expires_at': DateTime.now()
-                .toUtc()
-                .add(const Duration(days: 1))
-                .toIso8601String(),
-          },
-        );
-        final admin = await Process.run('docker', [
-          'exec',
-          'supabase_db_shatarplus',
-          'psql',
-          '-U',
-          'postgres',
-          '-v',
-          'ON_ERROR_STOP=1',
-          '-c',
-          "update public.profiles set is_admin=true where id='${ids.first}'::uuid",
-        ]);
-        expect(admin.exitCode, 0, reason: admin.stderr.toString());
-        final req2 = await b.rpc(
-          'request_payment',
-          params: {'transfer_reference': 'local-${ids.last}'},
-        );
-        await a.rpc(
-          'review_payment',
-          params: {
-            'request_id': req2,
-            'approve': true,
-            'expires_at': DateTime.now()
-                .toUtc()
-                .add(const Duration(days: 1))
-                .toIso8601String(),
-          },
-        );
+        for (final (i, db) in clients.indexed) {
+          final request = await db.rpc(
+            'request_payment',
+            params: {'transfer_reference': 'local-${ids[i]}'},
+          );
+          await reviewer.rpc(
+            'review_payment',
+            params: {
+              'request_id': request,
+              'approve': true,
+              'expires_at': DateTime.now()
+                  .toUtc()
+                  .add(const Duration(days: 1))
+                  .toIso8601String(),
+            },
+          );
+        }
         final tickets = await Future.wait(
           List.generate(4, (_) => quota(a, 'puzzle')),
         );
+        // Зэрэг ирсэн хүсэлтүүд нэг оролдлогыг буцаана.
         expect(
           tickets.every((t) => t['allowed'] && t['remaining'] == null),
           true,
         );
+        expect(tickets.map((t) => t['ticket']).toSet(), {free['ticket']});
         final id = tickets.first['ticket'];
         final state = await a.rpc(
           'puzzle_state',
@@ -211,27 +161,10 @@ void main() {
         );
         await black.removeChannel(channel);
       } finally {
-        for (final db in clients) {
-          await db.dispose();
-        }
+        await removeUsers(users);
       }
     },
-    skip: key.isEmpty ? 'LOCAL_ANON_KEY тохируулна уу' : false,
+    skip: localKey.isEmpty ? 'LOCAL_ANON_KEY тохируулна уу' : false,
     timeout: const Timeout(Duration(minutes: 2)),
   );
-}
-
-class _TestStorage implements GotrueAsyncStorage {
-  final items = <String, String>{};
-  @override
-  Future<String?> getItem({required String key}) async => items[key];
-  @override
-  Future<void> setItem({required String key, required String value}) async {
-    items[key] = value;
-  }
-
-  @override
-  Future<void> removeItem({required String key}) async {
-    items.remove(key);
-  }
 }

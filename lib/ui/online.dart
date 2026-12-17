@@ -12,6 +12,7 @@ import '../data/cloud.dart';
 import '../mn.dart';
 import 'common.dart';
 import 'board.dart';
+import 'membership.dart' show billingDate;
 import 'practice.dart';
 
 // ───── БЛОК: Цагийн тооцоо ─────
@@ -47,6 +48,48 @@ class TimePicker extends StatelessWidget {
   );
 }
 
+// ───── БЛОК: Нэг дууссан өргийн мөр (үр дүн, огноо, өрсөлдөгч) ─────
+/// Жагсаалтад хэрэгтэй games хүснэгтийн баганууд.
+const gameColumns =
+    'id,white_id,black_id,white_name,black_name,white_rating,black_rating,'
+    'reason,winner,rating_delta,finished_at';
+
+class GameTile extends StatelessWidget {
+  final SupabaseClient db;
+  final Json game;
+  const GameTile(this.db, this.game, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final g = game;
+    final white = g['white_id'] == db.auth.currentUser?.id;
+    final rival = white ? 'black' : 'white';
+    final won = g['winner'] == (white ? 'w' : 'b');
+    final draw = g['winner'] == null;
+    final change = g['rating_delta'] as int?;
+    final mine = change == null ? null : (white ? change : -change);
+    final rating = g['${rival}_rating'];
+    final finished = DateTime.tryParse('${g['finished_at']}')?.toLocal();
+    return ActionTile(
+      draw
+          ? Icons.handshake_outlined
+          : won
+          ? Icons.emoji_events_outlined
+          : Icons.flag_outlined,
+      '${g['${rival}_name']}${rating == null ? '' : ' ($rating)'}',
+      [
+        '${draw
+            ? Mn.draw
+            : won
+            ? Mn.resultWon
+            : Mn.resultLost}${mine == null ? '' : ' ${mine < 0 ? '−${-mine}' : '+$mine'}'}',
+        Mn.reasons[g['reason']] ?? Mn.finished,
+        if (finished != null) billingDate(finished),
+      ].join(' · '),
+      () => push(context, OnlineGame(db, g['id'])),
+    );
+  }
+}
+
 // ───── БЛОК: Дууссан өргүүдийн жагсаалт ─────
 // Мөр дээр дарахад тухайн өрөг нээгдэнэ.
 class GameHistory extends StatelessWidget {
@@ -55,22 +98,12 @@ class GameHistory extends StatelessWidget {
   const GameHistory(this.db, this.games, {super.key});
   @override
   Widget build(BuildContext context) {
-    // ӨНГӨ
-    final background = Theme.of(context).colorScheme.surfaceContainerLow;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         heading(context, Mn.history),
         if (games.isEmpty) const Text(Mn.none),
-        for (final g in games)
-          ActionTile(
-            Icons.history,
-            "${g['white_name']} · ${g['black_name']}",
-            Mn.reasons[g['reason']] ?? Mn.finished,
-            () => push(context, OnlineGame(db, g['id'])),
-            background: background,
-          ),
+        for (final g in games) GameTile(db, g),
       ],
     );
   }
@@ -119,7 +152,7 @@ class _LobbyState extends TaskState<Lobby> {
     active = current.firstOrNull?['id'];
     history = await widget.db
         .from('games')
-        .select('id,white_name,black_name,reason')
+        .select(gameColumns)
         .not('finished_at', 'is', null)
         .order('finished_at', ascending: false)
         .limit(50);

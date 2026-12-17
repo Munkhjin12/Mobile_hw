@@ -1,77 +1,11 @@
-// ╔══════════════════════════════════════════════════════════════════╗
-// ║ common.dart — бүх дэлгэцэд ашигладаг өнгө ба бэлэн эд ангиуд     ║
-// ║                                                                  ║
-// ║ БҮХ АППЫН өнгийг солих бол доорх "ЕРӨНХИЙ ӨНГӨ" блокийг өөрчил.  ║
-// ║ ГАНЦ ХЭСГИЙН өнгийг солих бол тухайн блок доторх "ӨНГӨ" мөрийг   ║
-// ║ өөрчил. Өнгийг Color(0xffRRGGBB) гэж бичнэ, ж: Color(0xffd32f2f) ║
-// ╚══════════════════════════════════════════════════════════════════╝
+// Бүх дэлгэцэд ашиглах гарчиг, товч, контейнер, мөрийн блокууд.
+// Өнгө: app_colors.dart. Цэс: app_menu.dart.
 import 'package:flutter/material.dart';
 import '../mn.dart';
 import '../data/cloud.dart';
 
-// ───── БЛОК: ЕРӨНХИЙ ӨНГӨ (бэлэн өнгөнөөс сонгоно) ─────
-// Апп асахад гарах өнгийг доорх нэг үгээр солино:
-//   AppColor.green, AppColor.blue, AppColor.purple, AppColor.red, AppColor.brown
-const appColor = AppColor.green;
-
-// Шинэ өнгө нэмэх бол жагсаалтад нэг мөр нэмнэ. Апп доторх палитрын цэсэнд
-// өөрөө гарч ирнэ. Дараалал: нэр, бараан өнгө, цайвар өнгө, бараан дэвсгэр.
-enum AppColor {
-  green('Ногоон', Color(0xff254f3a), Color(0xffd1e8aa), Color(0xff141e19)),
-  blue('Цэнхэр', Color(0xff1f4e79), Color(0xffbcdcf5), Color(0xff121a22)),
-  purple('Нил ягаан', Color(0xff4a3474), Color(0xffdccdf5), Color(0xff1a1622)),
-  red('Улаан', Color(0xff7a2e2e), Color(0xfff5cfc6), Color(0xff211615)),
-  brown('Бор', Color(0xff5b4030), Color(0xffecd3b4), Color(0xff1d1814));
-
-  final String label;
-  final Color strong; // бараан өнгө: товч, карт
-  final Color soft; // цайвар өнгө: тодотгол, icon-ы дэвсгэр
-  final Color night; // бараан горимын дэвсгэр
-  const AppColor(this.label, this.strong, this.soft, this.night);
-
-  /// Одоо сонгогдсон өнгө. Ж: AppColor.of(context).strong
-  static AppColor of(BuildContext context) =>
-      Theme.of(context).extension<_Picked>()?.color ?? appColor;
-}
-
-const cream = Color(0xfff7f6ef); // цайвар горимын дэвсгэр, бүх өнгөнд нийтлэг
-
-// Сонгосон өнгө, мөрийн байрлалыг аппын загварт (Theme) хадгална.
-// Ингэснээр бүх дэлгэц эдгээрийг шууд мэднэ.
-class _Picked extends ThemeExtension<_Picked> {
-  final AppColor color;
-  final BarPlace place;
-  const _Picked(this.color, this.place);
-  @override
-  _Picked copyWith() => this;
-  @override
-  _Picked lerp(_Picked? other, double t) =>
-      other == null || t < 0.5 ? this : other;
-}
-
-/// Цайвар, бараан горимд өөр өнгө өгөх. Ж: tone(context, Colors.white, Colors.black)
-Color tone(BuildContext context, Color light, Color dark) =>
-    Theme.of(context).brightness == Brightness.dark ? dark : light;
-
-// ───── БЛОК: МӨРИЙН БАЙРЛАЛ (лого, гарчиг, буцах сум) ─────
-// Апп асахад мөр хаана гарахыг доорх нэг үгээр солино:
-//   BarPlace.top, BarPlace.bottom, BarPlace.left, BarPlace.right
-const barPlace = BarPlace.top;
-
-enum BarPlace {
-  top('Дээр', Icons.border_top),
-  bottom('Доор', Icons.border_bottom),
-  left('Зүүн', Icons.border_left),
-  right('Баруун', Icons.border_right);
-
-  final String label;
-  final IconData icon;
-  const BarPlace(this.label, this.icon);
-
-  /// Одоо сонгогдсон байрлал.
-  static BarPlace of(BuildContext context) =>
-      Theme.of(context).extension<_Picked>()?.place ?? barPlace;
-}
+import 'app_colors.dart';
+import 'app_menu.dart';
 
 // ───── БЛОК: Хоосон зай ─────
 // Блокуудын хоорондох босоо зай. Бүх дэлгэцэд зэрэг өөрчлөгдөнө.
@@ -80,21 +14,12 @@ const gap = SizedBox(height: 16);
 // ───── БЛОК: Аппын загвар (өнгө, фонт, товчны хэлбэр) ─────
 ThemeData appTheme(
   Brightness brightness, [
-  AppColor color = appColor,
-  BarPlace place = barPlace,
+  AppColor color = AppColors.initial,
 ]) {
-  final dark = brightness == Brightness.dark;
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: color.strong,
-        brightness: brightness,
-      ).copyWith(
-        primary: dark ? color.soft : color.strong,
-        surface: dark ? color.night : cream,
-      );
+  final scheme = AppColors.scheme(brightness, color);
   return ThemeData(
     colorScheme: scheme,
-    extensions: [_Picked(color, place)],
+    extensions: [AppColors(color)],
     scaffoldBackgroundColor: scheme.surface,
     useMaterial3: true,
     appBarTheme: AppBarTheme(
@@ -127,98 +52,140 @@ ThemeData appTheme(
 Widget inset(Widget child) =>
     Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: child);
 
-// ───── БЛОК: Дэлгэцийн хүрээ (мөр + бие + доод цэс) ─────
-/// Мөр нь сонгосон байрлалд ([BarPlace]) гарна.
-/// Ганц дэлгэцэд өөрөөр тавих бол: AppPage(place: BarPlace.left, ...)
+// ───── БЛОК: Дэлгэцийн хүрээ ─────
+/// appBar, body, menu нь тусдаа блок. Жишээ нь AppBar доор, цэс дээр
+/// байрлаж болно. body нэг байрлалдаа үлдэх тул хуудасны төлөв хадгалагдана.
 class AppPage extends StatelessWidget {
   final AppBar appBar;
   final Widget body;
-  final Widget? bottomNav;
-  final BarPlace? place; // null бол нийтлэг байрлал
+  final AppMenu? menu;
+  final BarPlace? place; // null бол аппын ерөнхий AppBar байрлал.
+  final bool gradient; // true бол AppColors.pageGradient дэвсгэртэй.
   const AppPage({
     required this.appBar,
     required this.body,
-    this.bottomNav,
+    this.menu,
     this.place,
+    this.gradient = false,
     super.key,
   });
+
   @override
   Widget build(BuildContext context) {
-    final place = this.place ?? BarPlace.of(context);
-    final left = place == BarPlace.left, right = place == BarPlace.right;
+    final barPlace = place ?? AppLayout.appBar;
+    final menu = this.menu;
+    final menuPlace = menu?.place;
     final title = appBar.title;
+    final bottomBar = barPlace == BarPlace.bottom;
 
     return Scaffold(
-      appBar: place == BarPlace.top ? appBar : null,
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (left) SideBar(appBar, onLeft: true),
-          // key нь мөрийн байрлал солигдоход хуудасны төлвийг хадгална.
-          Expanded(
-            key: const ValueKey('page'),
-            child: MediaQuery.removePadding(
-              context: context,
-              removeLeft: left,
-              removeRight: right,
-              child: SafeArea(
-                top: place != BarPlace.top,
-                left: false,
-                right: false,
-                bottom: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Хажуугийн мөрөнд гарчиг багтахгүй тул энд хэвтээ бичнэ.
-                    if ((left || right) &&
-                        title != null &&
-                        title is! BrandTitle)
-                      _pageTitle(context, title),
-                    Expanded(key: const ValueKey('body'), child: body),
-                  ],
-                ),
+      appBar: barPlace == BarPlace.top ? appBar : null,
+      body: SafeArea(
+        top: barPlace != BarPlace.top,
+        left: false,
+        right: false,
+        bottom: false,
+        child: Column(
+          children: [
+            if (menuPlace == BarPlace.top) menu!,
+            Expanded(
+              key: const ValueKey('app-page-middle'),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (barPlace == BarPlace.left) SideBar(appBar, onLeft: true),
+                  if (menuPlace == BarPlace.left) _sideMenu(menu!, barPlace),
+                  Expanded(
+                    key: const ValueKey('app-page-content'),
+                    child: Builder(
+                      builder: (bodyContext) => MediaQuery.removePadding(
+                        context: bodyContext,
+                        removeTop: true,
+                        removeLeft:
+                            barPlace == BarPlace.left ||
+                            menuPlace == BarPlace.left,
+                        removeRight:
+                            barPlace == BarPlace.right ||
+                            menuPlace == BarPlace.right,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (barPlace.isSide &&
+                                title != null &&
+                                title is! BrandTitle)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  18,
+                                  14,
+                                  18,
+                                  6,
+                                ),
+                                child: DefaultTextStyle(
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleLarge!,
+                                  child: title,
+                                ),
+                              ),
+                            Expanded(
+                              key: const ValueKey('app-page-body'),
+                              child: gradient
+                                  ? GradientBackground(child: body)
+                                  : body,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (menuPlace == BarPlace.right) _sideMenu(menu!, barPlace),
+                  if (barPlace == BarPlace.right)
+                    SideBar(appBar, onLeft: false),
+                ],
               ),
             ),
-          ),
-          if (right) SideBar(appBar, onLeft: false),
-        ],
+          ],
+        ),
       ),
-      bottomNavigationBar: place == BarPlace.bottom
-          ? _bottomBar(context)
-          : bottomNav,
+      bottomNavigationBar: bottomBar || menuPlace == BarPlace.bottom
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (bottomBar) ...[
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                  SafeArea(
+                    top: false,
+                    bottom: menuPlace != BarPlace.bottom,
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: SizedBox(
+                        height: appBar.preferredSize.height,
+                        child: appBar,
+                      ),
+                    ),
+                  ),
+                ],
+                if (menuPlace == BarPlace.bottom) menu!,
+              ],
+            )
+          : null,
     );
   }
 
-  // ───── БЛОК: Хажуугийн мөртэй үеийн гарчиг ─────
-  Widget _pageTitle(BuildContext context, Widget title) => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-    child: DefaultTextStyle(
-      style: Theme.of(context).textTheme.titleLarge!,
-      child: title,
+  // AppBar ба цэс нэг талд байвал гаднах AppBar ирмэгийн зайг нэг удаа авна.
+  Widget _sideMenu(AppMenu menu, BarPlace barPlace) => Builder(
+    builder: (context) => MediaQuery.removePadding(
+      context: context,
+      removeLeft: barPlace == BarPlace.left,
+      removeRight: barPlace == BarPlace.right,
+      child: menu,
     ),
   );
-
-  // ───── БЛОК: Доод талын мөр (зураас + мөр + доод цэс) ─────
-  Widget _bottomBar(BuildContext context) {
-    // ӨНГӨ
-    final lineColor = Theme.of(context).colorScheme.outlineVariant;
-
-    // Утасны дээд ирмэгийн зай (цаг, батарей) энд хэрэггүй тул хасна.
-    final bar = MediaQuery.removePadding(
-      context: context,
-      removeTop: true,
-      child: SizedBox(height: appBar.preferredSize.height, child: appBar),
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Divider(height: 1, thickness: 1, color: lineColor),
-        // Доод цэсгүй бол утасны доод ирмэгээс зай авна.
-        if (bottomNav == null) SafeArea(top: false, child: bar) else bar,
-        ?bottomNav,
-      ],
-    );
-  }
 }
 
 // ───── БЛОК: Хажуугийн босоо мөр ─────
@@ -281,10 +248,7 @@ class Body extends StatelessWidget {
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 580),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
+            child: BlockGroup(children),
           ),
         ),
       ],
@@ -292,27 +256,120 @@ class Body extends StatelessWidget {
   );
 }
 
-// ───── БЛОК: Том гарчиг ─────
-/// Ж: heading(context, 'Гарчиг', color: Colors.red)
-Widget heading(BuildContext context, String text, {Color? color}) => Padding(
-  padding: const EdgeInsets.only(top: 6, bottom: 16),
-  child: Text(
-    text,
-    style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: color),
-  ),
-);
+// ───── БЛОК: Доторх хэсгүүдийг дарааллаар нь байрлуулах ─────
+// Өөр хуудас руу зөөх бүлэгт BlockGroup ашиглана. Гүйлгэх бол гадна нь Body тавина.
+class BlockGroup extends StatelessWidget {
+  const BlockGroup(this.children, {super.key});
+  final List<Widget> children;
 
-// ───── БЛОК: Улаан анхааруулга текст ─────
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  );
+}
+
+// ───── БЛОК: Gradient дэвсгэр ─────
+// Өнгө: app_colors.dart → AppColors.pageGradient.
+// Ж: GradientBackground(child: Body([ProfileBlock()]))
+class GradientBackground extends StatelessWidget {
+  final Widget child;
+  const GradientBackground({required this.child, super.key});
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(gradient: AppColors.pageGradient(context)),
+    child: child,
+  );
+}
+
+// ───── БЛОК: Агуулгын карт ─────
+// Ж: InfoCard([Text('Нэг'), gap, Text('Хоёр')])
+class InfoCard extends StatelessWidget {
+  final List<Widget> children;
+  final VoidCallback? onTap;
+  const InfoCard(this.children, {this.onTap, super.key});
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      elevation: 0,
+      color: colors.surfaceContainerLow,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: BlockGroup(children),
+        ),
+      ),
+    );
+  }
+}
+
+// ───── БЛОК: Ахицын мөр ─────
+// Ж: ProgressRow('Бодлого', 12, 500)
+class ProgressRow extends StatelessWidget {
+  final String label;
+  final int done, total;
+  const ProgressRow(this.label, this.done, this.total, {super.key});
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          Text('$done/$total'),
+        ],
+      ),
+      const SizedBox(height: 8),
+      LinearProgressIndicator(
+        value: total == 0 ? 0 : done / total,
+        minHeight: 8,
+        borderRadius: BorderRadius.circular(8),
+        semanticsLabel: label,
+      ),
+    ],
+  );
+}
+
+// ───── БЛОК: Том гарчиг ─────
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.text, {this.color, super.key});
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6, bottom: 16),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: color),
+    ),
+  );
+}
+
+Widget heading(BuildContext context, String text, {Color? color}) =>
+    SectionHeading(text, color: color);
+
+// ───── БЛОК: Алдааны бичвэр ─────
 class ErrorText extends StatelessWidget {
   final String text;
   const ErrorText(this.text, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    // ӨНГӨ
-    final textColor = Theme.of(context).colorScheme.error;
 
-    return Text(text, style: TextStyle(color: textColor));
-  }
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: TextStyle(color: Theme.of(context).colorScheme.error));
 }
 
 // ───── БЛОК: Үндсэн товч (дүүрэн өнгөтэй) ─────
@@ -473,12 +530,9 @@ class ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    // ӨНГӨ
-    final picked = AppColor.of(context); // сонгосон өнгө
-    final cardColor = background ?? colors.surfaceContainerLow;
-    final boxColor =
-        iconBackground ?? tone(context, picked.soft, picked.strong);
-    final signColor = iconColor ?? tone(context, picked.strong, picked.soft);
+    final cardColor = background ?? AppColors.tileBackground(context);
+    final boxColor = iconBackground ?? AppColors.tileIconBackground(context);
+    final signColor = iconColor ?? AppColors.tileIcon(context);
     final titleColor = textColor ?? colors.onSurface;
     final subtitleColor = textColor ?? colors.onSurfaceVariant;
 
@@ -547,93 +601,6 @@ class BrandTitle extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ───── БЛОК: Аппын өнгө сонгох товч (палитр) ─────
-// Ж: ColorButton(color, (c) => setState(() => color = c))
-class ColorButton extends StatelessWidget {
-  final AppColor selected;
-  final ValueChanged<AppColor> onSelected;
-  const ColorButton(this.selected, this.onSelected, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    // ӨНГӨ
-    final iconColor = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    return PopupMenuButton<AppColor>(
-      tooltip: Mn.pickColor,
-      icon: Icon(Icons.palette_outlined, color: iconColor),
-      initialValue: selected,
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        for (final c in AppColor.values)
-          PopupMenuItem(
-            value: c,
-            child: Row(
-              children: [
-                CircleAvatar(radius: 11, backgroundColor: c.strong),
-                const SizedBox(width: 12),
-                Expanded(child: Text(c.label)),
-                if (c == selected) const Icon(Icons.check, size: 20),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ───── БЛОК: Мөрийн байрлал сонгох товч ─────
-// Ж: PlaceButton(place, (p) => setState(() => place = p))
-class PlaceButton extends StatelessWidget {
-  final BarPlace selected;
-  final ValueChanged<BarPlace> onSelected;
-  const PlaceButton(this.selected, this.onSelected, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    // ӨНГӨ
-    final iconColor = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    return PopupMenuButton<BarPlace>(
-      tooltip: Mn.pickPlace,
-      icon: Icon(selected.icon, color: iconColor),
-      initialValue: selected,
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        for (final p in BarPlace.values)
-          PopupMenuItem(
-            value: p,
-            child: Row(
-              children: [
-                Icon(p.icon, size: 22),
-                const SizedBox(width: 12),
-                Expanded(child: Text(p.label)),
-                if (p == selected) const Icon(Icons.check, size: 20),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-// ───── БЛОК: Цайвар, бараан горим солих товч ─────
-class ThemeButton extends StatelessWidget {
-  final VoidCallback onPressed;
-  const ThemeButton(this.onPressed, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    // ӨНГӨ
-    final iconColor = Theme.of(context).colorScheme.onSurfaceVariant;
-
-    return IconButton(
-      tooltip: Mn.theme,
-      color: iconColor,
-      onPressed: onPressed,
-      icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
     );
   }
 }

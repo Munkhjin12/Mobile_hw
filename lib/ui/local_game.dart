@@ -6,6 +6,7 @@
 import 'package:chess/chess.dart' as c;
 import 'package:flutter/material.dart';
 import '../chess/position.dart';
+import '../data/device_store.dart';
 import '../mn.dart';
 import 'board.dart';
 import 'common.dart';
@@ -21,7 +22,8 @@ class LocalGameScreen extends StatefulWidget {
 class _LocalGameState extends State<LocalGameScreen> {
   // ───── БЛОК: Төлөв ─────
   Position pos = Position(); // хөлгийн байрлал
-  bool autoFlip = false, flipped = false; // автоматаар, гараар эргүүлэх
+  bool autoFlip = deviceStore.autoFlip; // анхны утга нь Тохиргооноос
+  bool flipped = false; // гараар эргүүлсэн эсэх
   bool resigned = false;
   String? resignedSide; // бууж өгсөн тал: 'w' эсвэл 'b'
 

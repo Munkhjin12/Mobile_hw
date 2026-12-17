@@ -49,13 +49,23 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
     await t.pumpWidget(const MaterialApp(home: OpeningLibrary()));
-    await t.tap(find.text(openingLessons.first.title));
+    final lesson = find.widgetWithText(LessonTile, openingLessons.first.title);
+    await t.ensureVisible(lesson);
+    await t.tap(lesson);
+    await t.pumpAndSettle();
+    // Эхлээд зорилго, эхлэх байрлал харагдана.
+    expect(find.text(Mn.lessonGoal), findsOneWidget);
+    await t.tap(find.text(Mn.startLesson));
     await t.pumpAndSettle();
     for (final sq in ['c4', 'f7']) {
       final tile = find.byKey(ValueKey('square-$sq'));
       await t.tap(tile);
       await t.pumpAndSettle();
     }
+    expect(find.textContaining(Mn.waiting), findsOneWidget);
+    await t.pump(const Duration(seconds: 1)); // автомат хариу
+    await t.pumpAndSettle();
+    expect(find.textContaining('${Mn.opponentReply}: Ke7'), findsOneWidget);
     expect(find.textContaining('2/2'), findsOneWidget);
     await t.ensureVisible(find.text(Mn.undo));
     await t.pumpAndSettle();
@@ -65,6 +75,9 @@ void main() {
     await t.ensureVisible(find.text(Mn.defend));
     await t.pumpAndSettle();
     await t.tap(find.text(Mn.defend));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text(Mn.startLesson));
+    await t.tap(find.text(Mn.startLesson));
     await t.pumpAndSettle();
     expect(find.textContaining('1/1'), findsOneWidget);
   });
